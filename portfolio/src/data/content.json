@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-11",
+  "documentTitle": "Rahul Gupta – Senior Software Engineer | Ex-Reliance Nippon Life Insurance",
+  "headline": "I build products end to end, and the systems that let people run them without touching code.",
+  "titles": [
+    "Senior Software Engineer",
+    "Full-Stack Product Engineer",
+    "Former Technical Manager",
+    "Builder of Content-Editable Platforms"
+  ],
+  "highlights": [
+    {
+      "value": "5+",
+      "label": "years shipping production web and mobile software"
+    },
+    {
+      "value": "2.5 yrs",
+      "label": "leading an engineering team as Technical Manager"
+    },
+    {
+      "value": "10+",
+      "label": "apps designed, built and running"
+    },
+    {
+      "value": "90%+",
+      "label": "code coverage enforced on teams I set up"
+    },
+    {
+      "value": "Zero-downtime",
+      "label": "platform migration to enterprise Linux"
+    }
+  ],
+  "home2": {
+    "detailsAboutMe": [
+      "I'm a Senior Software Engineer with 5+ years of experience shipping production web and mobile applications. Today I build payments and flights at Vernost; before that I spent two and a half years at Reliance Nippon Life Insurance as Technical Manager, leading the team behind its Sales Assist and Pre-Agent apps.",
+      "I work across the stack: JavaScript, TypeScript and React Native on the client; Node.js, Spring Boot and Django with Redis, Kafka and SQL and NoSQL databases on the server; and the AWS, Docker, Kubernetes and CI/CD work that gets products to users reliably.",
+      "What sets my work apart is what happens after launch. I build content-editable systems: portfolios, catalogues and tools whose content, media and settings are changed from an admin console, with no code change and no redeploy.",
+      "Outside work I design, build and run my own suite of apps, from music and file sharing to API tooling and transcription, each taken end to end from the first sketch to production."
+    ]
+  },
+  "aboutCard": {
+    "name": "Rahul",
+    "fullname": "Rahul Gupta",
+    "location": "Mumbai, India",
+    "employment": "I'm a Senior Software Engineer at Vernost, building payments and flights. Before that I was Technical Manager at Reliance Nippon Life Insurance (RNLIC).",
+    "education": "B.E. in Information Technology from Atharva College of Engineering, Mumbai (CGPI 9.32).",
+    "hobbieslist": [
+      "Playing Games",
+      "Learning new techs",
+      "Travelling"
+    ],
+    "quote": "\"Strive to build things that make a difference!\""
+  },
+  "experience": [
+    {
+      "role": "Senior Software Engineer",
+      "company": "Vernost",
+      "period": "Jan 2026 – Present",
+      "location": "Mumbai, India",
+      "summary": "Payments and flights: flight, hotel, experience and payment modules for airline, banking and card loyalty platforms.",
+      "points": [
+        "Idempotent payment handling, retries and webhook validation for reliable transactions.",
+        "Redis caching and rate limiting for high-traffic fare search and booking.",
+        "Client-side IndexedDB caching for multi-destination flight and hotel search and multi-tour packages, cutting redundant API calls and adding offline resilience.",
+        "Dynamic QR codes rendered by a server endpoint and embedded in e-mails, removing S3 storage and its cost.",
+        "Rotating-salt encryption for personal data, mitigating replay and precomputation attacks."
+      ]
+    },
+    {
+      "role": "Technical Manager",
+      "company": "Reliance Nippon Life Insurance",
+      "period": "Jun 2023 – Jan 2026",
+      "location": "Mumbai, India",
+      "summary": "Led the cross-functional team that delivered Sales Assist 3.0 and the Pre-Agent app: timelines, resourcing and quality.",
+      "points": [
+        "Zero-downtime migration of database and application servers from CentOS to Enterprise RHEL, with automated CI/CD for front end and back end on the new clustered infrastructure.",
+        "Redis-based distributed caching with trace IDs for OpenTelemetry-style tracing and per-span latency metrics.",
+        "Collection-level incremental MongoDB backups, cutting backup storage and snapshot overhead.",
+        "Role-based Sales Assist admin dashboard and device lock for enterprise security.",
+        "Instant KYC and PAN verification through DigiLocker and NSDL; EPFO, ITR and Account Aggregator integrations.",
+        "Redis caching, rate limiting and DDoS protection for higher API throughput and availability."
+      ]
+    },
+    {
+      "role": "Full Stack Developer",
+      "company": "Headstrait Software LLP",
+      "period": "Aug 2021 – May 2023",
+      "location": "Mumbai, India",
+      "summary": "Client-facing full-stack delivery and domain lead for React and React Native on a no-code platform.",
+      "points": [
+        "Built an app builder that turns Figma designs into code for Kotlin, Swift, Flutter, React and React Native: component annotation, reusable data mappers and an automated code-generation engine.",
+        "Designed the data model of an event-driven Customer Data Platform for a healthcare client, with encryption and XSS protection for sensitive data.",
+        "Set up SonarQube with 90%+ code coverage, Git workflows and Jenkins CI/CD pipelines.",
+        "Gathered requirements with clients and delivered end-to-end mobile and web features in Agile teams."
+      ]
+    },
+    {
+      "role": "Intern",
+      "company": "AVP Robotics",
+      "period": "Jun 2021 – Aug 2021",
+      "location": "Mumbai, India",
+      "summary": "",
+      "points": [
+        "Reusable React components and responsive design for a new product."
+      ]
+    }
+  ],
+  "skillsetIconName": [
+    "DiAndroid",
+    "DiJavascript1",
+    "DiReact",
+    "DiNodejs",
+    "DiMongodb",
+    "DiPython",
+    "DiGit",
+    "DiJava",
+    "SiRedis",
+    "SiFirebase",
+    "SiNextdotjs",
+    "SiPostgresql",
+    "SiTypescript",
+    "SiDocker",
+    "SiKubernetes",
+    "SiAmazonaws",
+    "SiApachekafka",
+    "SiSpring",
+    "SiDjango",
+    "SiMysql"
+  ],
+  "toolsSkillsetIconName": [
+    "SiVisualstudiocode",
+    "SiPostman",
+    "SiSlack",
+    "SiVercel",
+    "SiMacos",
+    "SiJenkins",
+    "SiSonarqube"
+  ],
+  "githubUserName": "rahulgupta654",
+  "showGithubProfile": false,
+  "githubProfile": "https://github.com/rahul654",
+  "email": "",
+  "footer": {
+    "footerText": "Designed and Developed by Rahul Gupta",
+    "copyrightText": "Copyright © ",
+    "footerSocialDetails": [
+      {
+        "socialLink": "https://github.com/rahul654",
+        "socialIconType": "AiFillGithub"
+      },
+      {
+        "socialLink": "https://github.com/rahul654",
+        "socialIconType": "AiOutlineTwitter"
+      },
+      {
+        "socialLink": "https://github.com/rahul654",
+        "socialIconType": "AiFillInstagram"
+      },
+      {
+        "socialLink": "https://www.linkedin.com/in/rahul-gupta-developer/",
+        "socialIconType": "FaLinkedinIn"
+      }
+    ]
+  },
+  "projects": [
+    {
+      "title": "Personal Apps Suite",
+      "description": "A suite of 10+ apps I designed, built and run for everyday use: music, file sharing, phone-to-laptop transfer, API testing, developer and PDF tools, screen recording, transcription, whiteboards and expense splitting. One admin console edits their content, media and this portfolio live.",
+      "githubLink": "",
+      "demoLink": "https://rahul654.github.io/apps/",
+      "image": ""
+    },
+    {
+      "title": "Content-Editable Portfolio",
+      "description": "This site. Every section, project, image and the resume is managed from my admin console and goes live instantly, with version history and one-click restore. No code change, no redeploy.",
+      "githubLink": "",
+      "demoLink": "",
+      "image": ""
+    },
+    {
+      "title": "Sales Assist 3.0",
+      "description": "Reliance Nippon Life Insurance's paperless sales app, delivered by the team I led: device-locked login, DigiLocker and NSDL KYC, OCR data extraction, EPFO, ITR, Account Aggregator and credit report pulls, location-based attendance and real-time push notifications.",
+      "githubLink": "",
+      "demoLink": "https://play.google.com/store/apps/details?id=com.reliancenippon.salesassist&pcampaignid=web_share",
+      "image": "https://i.postimg.cc/yNhdSx7W/1.jpg"
+    },
+    {
+      "title": "No-Code App Builder",
+      "description": "An app builder that turns Figma designs into production code for Kotlin, Swift, Flutter, React and React Native: component annotation, reusable data mappers and an automated code-generation engine. I was domain lead for React and React Native.",
+      "githubLink": "",
+      "demoLink": "",
+      "image": "https://i.postimg.cc/yNhdSx7W/1.jpg"
+    }
+  ]
+}
