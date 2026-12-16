@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Modal } from '../../../components/common';
+import { Modal, TabRow, Toggle } from '../../../components/common';
 import { errorMessage, Notice } from '../../../components/Feedback';
 import { getItem, removeItem, setItem } from '../../../lib/storage';
 import { prepareImageForPdf } from '../../../lib/pdf/prepareImage';
@@ -209,9 +209,9 @@ export function SignatureModal({ onClose, onDone }: { onClose: () => void; onDon
       wide
       footer={
         <>
-          <label className="check small" style={{ marginRight: 'auto' }}>
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember on this device
-          </label>
+          <Toggle small checked={remember} onChange={setRemember} style={{ marginRight: 'auto' }}>
+            Remember on this device
+          </Toggle>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="button" className="btn primary" onClick={done}>Add to page</button>
         </>
@@ -225,13 +225,13 @@ export function SignatureModal({ onClose, onDone }: { onClose: () => void; onDon
             <button type="button" className="btn small danger" onClick={() => { removeItem(STORE_KEY); setSaved(null); }}>Forget it</button>
           </div>
         )}
-        <div className="tabs" role="tablist">
+        <TabRow active={tab}>
           {(['draw', 'type', 'upload'] as Tab[]).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
               {t === 'draw' ? '✍️ Draw' : t === 'type' ? '⌨️ Type' : '🖼️ Upload'}
             </button>
           ))}
-        </div>
+        </TabRow>
         {tab !== 'upload' && (
           <div className="row">
             <span className="small muted">Ink</span>

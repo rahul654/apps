@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { DownloadButton, Segmented, ToolHeader, useObjectUrl } from '../../components/common';
+import { DownloadButton, Segmented, TabRow, ToolHeader, useObjectUrl } from '../../components/common';
 import { DropZone } from '../../components/DropZone';
-import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
+import { errorMessage, Notice } from '../../components/Feedback';
+import { ProgressButton, RangeBubble } from '../../lib/motion/motion';
 import { SortableList } from '../../components/SortableList';
 import { uid } from '../../lib/array';
 import { pdfBlob, type OutputFile } from '../../lib/download';
@@ -93,12 +94,11 @@ function ImagesToPdf() {
         )}
         <label className="field">
           <span>Margin: {marginMm} mm</span>
-          <input type="range" min={0} max={40} value={marginMm} onChange={(e) => setMarginMm(Number(e.target.value))} />
+          <RangeBubble min={0} max={40} value={marginMm} format={(v) => `${v} mm`} onChange={(e) => setMarginMm(Number(e.target.value))} />
         </label>
         <p className="tiny muted">JPEG and PNG files are embedded unchanged (no quality loss). Other formats and rotated photos are converted first. Images are never enlarged beyond their natural size (96 dpi).</p>
-        {busy !== null && <ProgressBar value={busy} label="Creating PDF" />}
         {error && <Notice kind="error">{error}</Notice>}
-        <button type="button" className="btn primary" disabled={!items.length || busy !== null} onClick={run}>Create PDF</button>
+        <ProgressButton className="btn primary" busy={busy !== null} progress={busy} busyLabel="Creating PDF" disabled={!items.length} onClick={run}>Create PDF</ProgressButton>
         {out && <DownloadButton files={[out]} />}
       </aside>
     </div>
@@ -193,18 +193,17 @@ function PdfToImages() {
         {format === 'image/jpeg' && (
           <label className="field">
             <span>JPEG quality: {quality}%</span>
-            <input type="range" min={30} max={100} value={quality} onChange={(e) => setQuality(Number(e.target.value))} />
+            <RangeBubble min={30} max={100} value={quality} format={(v) => `${v}%`} onChange={(e) => setQuality(Number(e.target.value))} />
           </label>
         )}
         <label className="field">
           <span>Pages (blank = all)</span>
           <input className="input" placeholder={`1-${pdf.doc.numPages}`} value={range} onChange={(e) => setRange(e.target.value)} />
         </label>
-        {busy !== null && <ProgressBar value={busy} label="Rendering pages" />}
         {reduced && <Notice kind="warn">Some pages were rendered at a lower resolution to stay within your browser’s canvas size limit.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <div className="row">
-          <button type="button" className="btn primary" onClick={run} disabled={busy !== null}>Export images</button>
+          <ProgressButton className="btn primary" onClick={run} busy={busy !== null} progress={busy} busyLabel="Rendering pages">Export images</ProgressButton>
           {busy !== null && <button type="button" className="btn" onClick={() => (cancel.current = true)}>Stop</button>}
         </div>
         {outs.length > 0 && busy === null && <DownloadButton files={outs} zipName={`${baseName(pdf.file.name)}_images.zip`} />}
@@ -220,10 +219,10 @@ export default function ImagesPdfTool() {
       <ToolHeader emoji="🔁" title="Images ⇄ PDF">
         Turn photos and scans into a PDF, or export PDF pages as images.
       </ToolHeader>
-      <div className="tabs" role="tablist" aria-label="Direction">
+      <TabRow label="Direction" active={mode}>
         <button type="button" role="tab" aria-selected={mode === 'to-pdf'} onClick={() => setMode('to-pdf')}>Images → PDF</button>
         <button type="button" role="tab" aria-selected={mode === 'from-pdf'} onClick={() => setMode('from-pdf')}>PDF → Images</button>
-      </div>
+      </TabRow>
       {mode === 'to-pdf' ? <ImagesToPdf /> : <PdfToImages />}
     </>
   );

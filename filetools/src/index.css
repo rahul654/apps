@@ -424,3 +424,32 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 .ocr-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; line-height: 1.4; min-height: 220px; white-space: pre-wrap; }
 .ocr-pages { max-height: 60vh; overflow: auto; }
 .ocr-pages .thumb { font-weight: 700; font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- Motion kit (src/lib/motion/motion.css, loaded after this file) ---------- */
+/* html:root outranks the kit's :root defaults; the app tokens already switch for dark mode. */
+html:root {
+  --mo-accent: var(--accent);
+  --mo-danger: var(--danger);
+  --mo-track: var(--border);
+  --mo-pill: var(--accent-soft);
+  --mo-skel: var(--border);
+  --mo-skel-shine: var(--card);
+}
+/* Range bubbles sit inside label.field: undo the field caption style (.field > span). */
+.field > .mo-range { font-size: inherit; font-weight: inherit; color: inherit; }
+/* Switches: the hidden checkbox covers the whole switch (the global checkbox size is 18px). */
+.mo-switch input[type='checkbox'] { width: 100%; height: 100%; }
+/* Button to progress: a disabled .btn is half transparent; the busy bar shouldn't be. */
+.btn.mo-pbtn[data-busy] { opacity: 1; border-color: transparent; }
+/* Segmented controls: the accent fill is the gliding pill. */
+.segmented.mo-glide { background: var(--card); --mo-pill: var(--accent); }
+.segmented.mo-glide button, .segmented.mo-glide button[aria-pressed='true'] { background: transparent; transition: color var(--mo-fast); }
+/* Tab rows: the underline glides. */
+.tabs.mo-glide .mo-glide-pill { background: none; border-bottom: 2px solid var(--accent); border-radius: 0 !important; }
+.tabs.mo-glide button[aria-selected='true'] { border-bottom-color: transparent; }
+/* Editor tool palette: the outlined highlight glides. */
+.editor-toolbar.mo-glide .mo-glide-pill { box-shadow: inset 0 0 0 1px var(--accent); }
+.editor-toolbar.mo-glide .tool-btn[aria-pressed='true'], .editor-toolbar.mo-glide .tool-btn[aria-pressed='true']:hover { background: transparent; border-color: transparent; }
+/* The toolbar scrolls sideways (so it clips vertically): show the hold hint beside the button. */
+.editor-toolbar .mo-hold-hint { left: auto; right: calc(100% + 6px); bottom: auto; top: 50%; transform: translate(4px, -50%); }
+.editor-toolbar .mo-hold[data-hint] .mo-hold-hint { transform: translate(0, -50%); }

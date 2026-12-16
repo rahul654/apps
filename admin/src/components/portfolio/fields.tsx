@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { fieldId, isEmailOk, isUrlOk, MAX_ITEMS, type PortfolioContent } from '../../lib/portfolio';
+import { HoldButton } from '../../lib/motion/motion';
 import { addItem, moveItem, pathString, removeItem, setAt, type Path } from '../../lib/portfolioEdit';
 import { Icon } from '../Icon';
 
@@ -94,7 +95,7 @@ export function TextField({
   );
 }
 
-/** ↑ ↓ × for one item of a list. Moving keeps focus on the same button at the item's new place. */
+/** ↑ ↓ × for one item of a list (× is held to confirm). Moving keeps focus on the same button at the item's new place. */
 export function ItemButtons({
   idBase,
   label,
@@ -129,9 +130,9 @@ export function ItemButtons({
       <button type="button" id={`${idBase(index)}-down`} className="btn small icon ghost" aria-label={`Move ${label} down`} disabled={index >= count - 1} onClick={() => move(1)}>
         <Icon name="down" />
       </button>
-      <button type="button" id={`${idBase(index)}-remove`} className="btn small icon danger-ghost" aria-label={`${removeLabel} ${label}`} onClick={onRemove}>
+      <HoldButton id={`${idBase(index)}-remove`} className="btn small icon danger-ghost" aria-label={`${removeLabel} ${label}`} hint="Hold to remove" onConfirm={onRemove}>
         <Icon name="close" />
-      </button>
+      </HoldButton>
     </span>
   );
 }

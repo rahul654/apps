@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteSong, moveSong, moveSongToCategory } from '../../lib/edit';
 import { formatTime } from '../../lib/format';
 import { thumbnailUrl } from '../../lib/youtubeId';
+import { HoldButton } from '../../lib/motion/motion';
 import type { Catalog, Category, Song } from '../../types';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { Icon } from '../Icon';
 
 /** Songs shown per "page"; the whole list is still loaded and saved at once. */
@@ -60,7 +60,6 @@ export function SongList({
   const id = category.id;
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(SONG_PAGE);
-  const [toDelete, setToDelete] = useState<number | null>(null);
   const [handled, setHandled] = useState<number | null>(null);
   const focusAfter = useRef<string | null>(null);
 
@@ -119,11 +118,9 @@ export function SongList({
           Songs <span className="count-pill">{category.songs.length}</span>
         </h2>
         <div className="row grow-mobile">
-          <label className="sr-only" htmlFor="song-search">
-            Search songs by name or artist
-          </label>
-          <span className="search-wrap">
-            <Icon name="search" size={18} />
+          <label className="mo-search song-search">
+            <span className="sr-only">Search songs by name or artist</span>
+            <Icon name="search" size={18} className="mo-search-icon" />
             <input
               id="song-search"
               type="search"
@@ -135,7 +132,7 @@ export function SongList({
                 setShown(SONG_PAGE);
               }}
             />
-          </span>
+          </label>
           <button type="button" className="btn primary" onClick={onAdd} aria-label="Add song">
             <Icon name="plus" />
             <span className="btn-label">Add song</span>
@@ -213,9 +210,9 @@ export function SongList({
                       ))}
                     </select>
                   )}
-                  <button type="button" className="btn small icon danger-ghost" aria-label={`Delete ${song.name}`} onClick={() => setToDelete(index)}>
+                  <HoldButton className="btn small icon danger-ghost" aria-label={`Delete ${song.name}`} hint="Hold to delete" onConfirm={() => run((c) => deleteSong(c, id, index))}>
                     <Icon name="trash" />
-                  </button>
+                  </HoldButton>
                 </div>
               </li>
             );
@@ -228,20 +225,6 @@ export function SongList({
             Load more ({visible.length} of {rows.length})
           </button>
         </div>
-      )}
-      {toDelete !== null && category.songs[toDelete] && (
-        <ConfirmDialog
-          title={`Delete “${category.songs[toDelete].name}”?`}
-          body={`It’s removed from ${category.title || id}.`}
-          confirmLabel="Delete"
-          danger
-          onConfirm={() => {
-            const index = toDelete;
-            setToDelete(null);
-            run((c) => deleteSong(c, id, index));
-          }}
-          onClose={() => setToDelete(null)}
-        />
       )}
     </div>
   );

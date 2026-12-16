@@ -273,6 +273,16 @@ async function render(path = '/') {
       (el as HTMLElement).click();
     });
   };
+  /** Presses a HoldButton for `ms` (real time), then lets go and waits out its "done" flash. */
+  const hold = async (el: Element | null | undefined, ms: number) => {
+    expect(el).toBeTruthy();
+    await act(async () => {
+      el!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+      await new Promise((r) => setTimeout(r, ms));
+      el!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+      await new Promise((r) => setTimeout(r, 450));
+    });
+  };
   const fill = async (el: Element | null, value: string) => {
     expect(el).toBeTruthy();
     await act(async () => type(el as HTMLInputElement, value));
@@ -286,6 +296,7 @@ async function render(path = '/') {
     errors,
     waitFor,
     click,
+    hold,
     fill,
     login,
     done: async () => {
@@ -395,6 +406,51 @@ describe('admin app', () => {
     await r.waitFor(() => text().includes('Saved. Now revision 1.'));
     expect(fake.saves()[0].baseRevision).toBe(0);
     expect(parseCatalog(fake.saves()[0].catalog).categories).toEqual([{ id: 'retro-classics', title: 'Retro Classics', playlistId: '', songs: [] }]);
+    expect(r.errors).toEqual([]);
+    await r.done();
+  });
+});
+
+describe('hold to confirm', () => {
+  const songNames = () => [...document.querySelectorAll('.song-row .song-name')].map((e) => e.textContent);
+
+  it('deletes a song only after a hold; a click just shows the hint', async () => {
+    const r = await render('/music');
+    await r.login();
+    await r.waitFor(() => text().includes('Revision 3'));
+    await r.click(button('Delete Second Song'));
+    expect(songNames()).toEqual(['Aaoge Tum Kabhi', 'Second Song']);
+    await r.hold(button('Delete Second Song'), 100);
+    expect(songNames()).toEqual(['Aaoge Tum Kabhi', 'Second Song']);
+    expect(text()).toContain('Hold to delete');
+    await r.hold(button('Delete Second Song'), 950);
+    expect(songNames()).toEqual(['Aaoge Tum Kabhi']);
+    expect(text()).toContain('Unsaved changes');
+    expect(r.errors).toEqual([]);
+    await r.done();
+  });
+
+  it('needs a longer hold for a category that has songs', async () => {
+    const r = await render('/music');
+    await r.login();
+    await r.waitFor(() => text().includes('Revision 3'));
+    await r.hold(button('Delete category'), 950);
+    expect((document.querySelector('.cat-details input') as HTMLInputElement).value).toBe('New Hindi Hits');
+    await r.hold(button('Delete category'), 1550);
+    await r.waitFor(() => (document.querySelector('.cat-details input') as HTMLInputElement | null)?.value === 'English Pop');
+    expect([...document.querySelectorAll('.cat-item')].map((b) => b.textContent)).toEqual(['English Pop0']);
+    expect(r.errors).toEqual([]);
+    await r.done();
+  });
+
+  it('removes a portfolio list item after a hold', async () => {
+    const r = await render('/portfolio');
+    await r.login();
+    await r.waitFor(() => text().includes('Revision 2'));
+    await r.hold(button('Remove Title line 2'), 950);
+    await r.waitFor(() => !document.getElementById('pf-titles-1'));
+    expect((document.getElementById('pf-titles-0') as HTMLInputElement).value).toBe('Senior Software Engineer');
+    expect(text()).toContain('Unsaved changes');
     expect(r.errors).toEqual([]);
     await r.done();
   });
@@ -714,7 +770,7 @@ describe('portfolio resume', () => {
     await r.done();
   });
 
-  it('previews the PDF in a new tab and deletes it after asking', async () => {
+  it('previews the PDF in a new tab and deletes it after a long hold', async () => {
     fake.resume = { name: 'cv.pdf', size: 2_400_000, updatedAt: '2026-12-11T08:00:00.000Z', data: btoa(PDF_TEXT) };
     const tab = { closed: false, close: vi.fn(), location: { href: '' }, document: { title: '', body: { textContent: '' } } };
     const open = vi.fn(() => tab);
@@ -735,9 +791,9 @@ describe('portfolio resume', () => {
     expect(blobs[0].type).toBe('application/pdf');
     expect(blobs[0].size).toBe(PDF_TEXT.length);
 
-    await r.click(button('Delete'));
-    await r.waitFor(() => !!document.querySelector('[role=dialog]'));
-    await r.click([...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent?.trim() === 'Delete'));
+    await r.hold(button('Delete'), 900);
+    expect(fake.resume).not.toBeNull();
+    await r.hold(button('Delete'), 1550);
     await r.waitFor(() => card().includes('No resume yet'));
     expect(card()).toContain('Deleted. The portfolio no longer shows a resume.');
     expect(fake.resume).toBeNull();

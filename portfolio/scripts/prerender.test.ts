@@ -90,8 +90,8 @@ describe('buildSeo with the bundled content', () => {
     const root = /<div id="root">([\s\S]*)<\/div>\s*<script/.exec(html)![1];
     expect(root).toContain('<h1>Rahul Gupta</h1>');
     expect(root).toContain('I build products end to end');
-    expect(root).toContain('<h3>Senior Software Engineer · Vernost</h3>');
-    expect(root).toContain('<h3>Technical Manager · Reliance Nippon Life Insurance</h3>');
+    expect(root).toContain('<h3>Senior Software Engineer at Vernost</h3>');
+    expect(root).toContain('<h3>Technical Manager at Reliance Nippon Life Insurance</h3>');
     expect(root).toContain('<li>Instant KYC and PAN verification through DigiLocker and NSDL; EPFO, ITR and Account Aggregator integrations.</li>');
     expect(root).toContain('JavaScript, React, Node.js');
     expect(root).toContain('<h3>Tools</h3><p>VS Code, Postman, Slack, Vercel, macOS, Jenkins, SonarQube</p>');

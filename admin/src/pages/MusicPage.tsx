@@ -10,6 +10,7 @@ import { SongEditor } from '../components/music/SongEditor';
 import { SongList, type SongReveal } from '../components/music/SongList';
 import { countSongs, parseCatalog } from '../lib/catalog';
 import { addCategory as addCategoryStep, addSong as addSongStep, updateSong as updateSongStep } from '../lib/edit';
+import { Reveal } from '../lib/motion/motion';
 import { useStore } from '../store/createStore';
 import { discard, dismissConflict, edit, loadMusic, music, replaceWorking, save, startEmpty } from '../store/music';
 import type { Catalog } from '../types';
@@ -138,9 +139,6 @@ export function MusicPage() {
     <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
   );
 
-  if (st.load === 'idle' || st.load === 'loading') {
-    return <LoadingPage label="Loading songs…" />;
-  }
   if (st.load === 'error') {
     return (
       <main className="page narrow">
@@ -161,165 +159,167 @@ export function MusicPage() {
   const editingSong = editing && working ? working.categories.find((c) => c.id === editing.categoryId)?.songs[editing.index] : undefined;
 
   return (
-    <main className={`page wide${dirty ? ' has-savebar' : ''}`}>
-      {importInput}
-      <EditorHeader
-        title="Music songs"
-        revision={revision}
-        updatedAt={updatedAt}
-        dirty={dirty}
-        saving={saving}
-        canSave={!!working}
-        onSave={() => void doSave()}
-        onDiscard={() => setConfirmDiscard(true)}
-        onImport={() => fileRef.current?.click()}
-        onExport={() => working && downloadJson(working, `music-catalog-r${revision}${dirty ? '-edited' : ''}.json`)}
-        canExport={!!working}
-        onHistory={() => setHistory(true)}
-      />
+    <Reveal loading={st.load === 'idle' || st.load === 'loading'} skeleton={<LoadingPage label="Loading songs…" kind="music" />}>
+      <main className={`page wide${dirty ? ' has-savebar' : ''}`}>
+        {importInput}
+        <EditorHeader
+          title="Music songs"
+          revision={revision}
+          updatedAt={updatedAt}
+          dirty={dirty}
+          saving={saving}
+          canSave={!!working}
+          onSave={() => void doSave()}
+          onDiscard={() => setConfirmDiscard(true)}
+          onImport={() => fileRef.current?.click()}
+          onExport={() => working && downloadJson(working, `music-catalog-r${revision}${dirty ? '-edited' : ''}.json`)}
+          canExport={!!working}
+          onHistory={() => setHistory(true)}
+        />
 
-      {notice && (
-        <Banner kind={notice.kind} onDismiss={() => setNotice(null)}>
-          {notice.text}
-        </Banner>
-      )}
-      {st.saveError && !notice && <Banner kind="error">{st.saveError}</Banner>}
-      {conflict !== null && (
-        <Banner
-          kind="warn"
-          actions={
-            <span className="row wrap">
-              <button type="button" className="btn small" onClick={() => void loadMusic(true)}>
-                Reload and lose your changes
-              </button>
-              <button type="button" className="btn small ghost" onClick={dismissConflict}>
-                Keep editing
-              </button>
+        {notice && (
+          <Banner kind={notice.kind} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Banner>
+        )}
+        {st.saveError && !notice && <Banner kind="error">{st.saveError}</Banner>}
+        {conflict !== null && (
+          <Banner
+            kind="warn"
+            actions={
+              <span className="row wrap">
+                <button type="button" className="btn small" onClick={() => void loadMusic(true)}>
+                  Reload and lose your changes
+                </button>
+                <button type="button" className="btn small ghost" onClick={dismissConflict}>
+                  Keep editing
+                </button>
+              </span>
+            }
+          >
+            Changed elsewhere (now revision {conflict}). Export JSON first if you want a copy of your changes.
+          </Banner>
+        )}
+
+        {!working ? (
+          <div className="card stack empty-state">
+            <span className="empty-icon" aria-hidden="true">
+              <Icon name="music" />
             </span>
-          }
-        >
-          Changed elsewhere (now revision {conflict}). Export JSON first if you want a copy of your changes.
-        </Banner>
-      )}
-
-      {!working ? (
-        <div className="card stack empty-state">
-          <span className="empty-icon" aria-hidden="true">
-            <Icon name="music" />
-          </span>
-          <h2>No song list saved yet</h2>
-          <p className="muted">Import a catalog.json (for example the one the extract script writes), or start with an empty list.</p>
-          <div className="row wrap">
-            <button type="button" className="btn primary" onClick={() => fileRef.current?.click()}>
-              Import JSON file
-            </button>
-            <button type="button" className="btn" onClick={startEmpty}>
-              Start empty
-            </button>
+            <h2>No song list saved yet</h2>
+            <p className="muted">Import a catalog.json (for example the one the extract script writes), or start with an empty list.</p>
+            <div className="row wrap">
+              <button type="button" className="btn primary" onClick={() => fileRef.current?.click()}>
+                Import JSON file
+              </button>
+              <button type="button" className="btn" onClick={startEmpty}>
+                Start empty
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="music-layout">
-          <CategoryList
-            categories={categories}
-            selectedId={selected?.id ?? null}
-            onSelect={setSelectedId}
-            onAdd={(title) => {
-              const current = music.get().working;
-              if (!current) return false;
-              try {
-                const r = addCategoryStep(current, title);
-                edit(() => r.catalog);
-                setSelectedId(r.id);
-                return true;
-              } catch (err) {
-                flash('error', err instanceof Error ? err.message : String(err));
-                return false;
+        ) : (
+          <div className="music-layout">
+            <CategoryList
+              categories={categories}
+              selectedId={selected?.id ?? null}
+              onSelect={setSelectedId}
+              onAdd={(title) => {
+                const current = music.get().working;
+                if (!current) return false;
+                try {
+                  const r = addCategoryStep(current, title);
+                  edit(() => r.catalog);
+                  setSelectedId(r.id);
+                  return true;
+                } catch (err) {
+                  flash('error', err instanceof Error ? err.message : String(err));
+                  return false;
+                }
+              }}
+            />
+            <section className="songs-pane" aria-label="Songs">
+              {selected ? (
+                <>
+                  <CategoryDetails
+                    key={selected.id}
+                    category={selected}
+                    index={categories.indexOf(selected)}
+                    count={categories.length}
+                    run={run}
+                    onDeleted={() => setSelectedId(null)}
+                  />
+                  <SongList
+                    key={`songs-${selected.id}`}
+                    category={selected}
+                    categories={categories}
+                    run={run}
+                    onEdit={(index) => setEditing({ categoryId: selected.id, index })}
+                    onAdd={() => setAdding(true)}
+                    reveal={reveal}
+                  />
+                </>
+              ) : (
+                <div className="card stack">
+                  <h2>No categories</h2>
+                  <p className="muted">Add a category to start adding songs.</p>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {adding && selected && working && (
+          <AddSongDialog
+            catalog={working}
+            category={selected}
+            onAdd={(song) => {
+              const index = selected.songs.length;
+              if (run((c) => addSongStep(c, selected.id, song))) {
+                setAdding(false);
+                setReveal((r) => ({ categoryId: selected.id, index, nonce: (r?.nonce ?? 0) + 1 }));
+                flash('ok', `Added “${song.name}” to ${selected.title}.`);
               }
             }}
+            onClose={() => setAdding(false)}
           />
-          <section className="songs-pane" aria-label="Songs">
-            {selected ? (
-              <>
-                <CategoryDetails
-                  key={selected.id}
-                  category={selected}
-                  index={categories.indexOf(selected)}
-                  count={categories.length}
-                  run={run}
-                  onDeleted={() => setSelectedId(null)}
-                />
-                <SongList
-                  key={`songs-${selected.id}`}
-                  category={selected}
-                  categories={categories}
-                  run={run}
-                  onEdit={(index) => setEditing({ categoryId: selected.id, index })}
-                  onAdd={() => setAdding(true)}
-                  reveal={reveal}
-                />
-              </>
-            ) : (
-              <div className="card stack">
-                <h2>No categories</h2>
-                <p className="muted">Add a category to start adding songs.</p>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {adding && selected && working && (
-        <AddSongDialog
-          catalog={working}
-          category={selected}
-          onAdd={(song) => {
-            const index = selected.songs.length;
-            if (run((c) => addSongStep(c, selected.id, song))) {
-              setAdding(false);
-              setReveal((r) => ({ categoryId: selected.id, index, nonce: (r?.nonce ?? 0) + 1 }));
-              flash('ok', `Added “${song.name}” to ${selected.title}.`);
-            }
-          }}
-          onClose={() => setAdding(false)}
-        />
-      )}
-      {editing && editingSong && (
-        <SongEditor
-          key={`${editing.categoryId}-${editing.index}`}
-          song={editingSong}
-          initialError={editing.error}
-          onApply={(song) => {
-            if (run((c) => updateSongStep(c, editing.categoryId, editing.index, song))) setEditing(null);
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      <SaveBar dirty={dirty} saving={saving} onSave={() => void doSave()} onDiscard={() => setConfirmDiscard(true)} />
-      {history && <HistoryDialog dirty={dirty} onClose={() => setHistory(false)} onRestored={(rev) => flash('ok', `Restored. Now revision ${rev}.`)} />}
-      {confirmDiscard && (
-        <ConfirmDialog
-          title="Discard changes?"
-          body="Every change since the last save is thrown away."
-          confirmLabel="Discard"
-          danger
-          onConfirm={() => {
-            discard();
-            setConfirmDiscard(false);
-            setNotice(null);
-          }}
-          onClose={() => setConfirmDiscard(false)}
-        />
-      )}
-      {pendingImport && (
-        <ConfirmDialog
-          title="Replace the working copy?"
-          body={`${pendingImport.fileName} has ${pendingImport.catalog.categories.length} categories and ${countSongs(pendingImport.catalog)} songs. It replaces everything in the editor (nothing is saved until you press Save).`}
-          confirmLabel="Replace"
-          onConfirm={() => applyImport(pendingImport.catalog, pendingImport.fileName)}
-          onClose={() => setPendingImport(null)}
-        />
-      )}
-    </main>
+        )}
+        {editing && editingSong && (
+          <SongEditor
+            key={`${editing.categoryId}-${editing.index}`}
+            song={editingSong}
+            initialError={editing.error}
+            onApply={(song) => {
+              if (run((c) => updateSongStep(c, editing.categoryId, editing.index, song))) setEditing(null);
+            }}
+            onClose={() => setEditing(null)}
+          />
+        )}
+        <SaveBar dirty={dirty} saving={saving} onSave={() => void doSave()} onDiscard={() => setConfirmDiscard(true)} />
+        {history && <HistoryDialog dirty={dirty} onClose={() => setHistory(false)} onRestored={(rev) => flash('ok', `Restored. Now revision ${rev}.`)} />}
+        {confirmDiscard && (
+          <ConfirmDialog
+            title="Discard changes?"
+            body="Every change since the last save is thrown away."
+            confirmLabel="Discard"
+            danger
+            onConfirm={() => {
+              discard();
+              setConfirmDiscard(false);
+              setNotice(null);
+            }}
+            onClose={() => setConfirmDiscard(false)}
+          />
+        )}
+        {pendingImport && (
+          <ConfirmDialog
+            title="Replace the working copy?"
+            body={`${pendingImport.fileName} has ${pendingImport.catalog.categories.length} categories and ${countSongs(pendingImport.catalog)} songs. It replaces everything in the editor (nothing is saved until you press Save).`}
+            confirmLabel="Replace"
+            onConfirm={() => applyImport(pendingImport.catalog, pendingImport.fileName)}
+            onClose={() => setPendingImport(null)}
+          />
+        )}
+      </main>
+    </Reveal>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { SORTED_LANGUAGES } from '../lib/languages';
 import { MODELS, MODEL_LICENCE } from '../lib/models';
 import type { Prefs } from '../lib/prefs';
+import { useGlide } from '../lib/motion/motion';
 import { formatBytes } from '../lib/time';
 import { webGpuAvailable } from '../media/features';
 import { listCachedModels, type CachedModel } from '../media/modelCache';
@@ -36,10 +37,12 @@ export function useCachedModels(refreshKey?: unknown): CachedModel[] | null {
 
 function Segmented<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
   const name = useId();
+  const { rowRef, pillRef } = useGlide<HTMLDivElement>(value, '.seg-opt.on');
   return (
     <fieldset className="field" disabled={disabled}>
       <legend className="label">{label}</legend>
-      <div className="segmented">
+      <div className="segmented mo-glide" ref={rowRef}>
+        <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
         {options.map(([v, text]) => (
           <label key={v} className={v === value ? 'seg-opt on' : 'seg-opt'}>
             <input type="radio" name={name} value={v} checked={v === value} onChange={() => onChange(v)} />

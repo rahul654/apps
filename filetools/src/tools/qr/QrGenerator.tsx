@@ -1,9 +1,10 @@
 import * as QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Segmented, ToolHeader } from '../../components/common';
+import { Segmented, Toggle, ToolHeader } from '../../components/common';
 import { errorMessage, Notice } from '../../components/Feedback';
 import { downloadBlob } from '../../lib/download';
+import { RangeBubble } from '../../lib/motion/motion';
 import {
   buildEmailPayload,
   buildPhonePayload,
@@ -108,7 +109,7 @@ export default function QrGenerator() {
   return (
     <>
       <ToolHeader emoji="🔳" title="QR code generator">
-        Make a QR code for a link, text, Wi-Fi network, contact card, email, phone call or SMS. <Link to="/qr/scan">Scan a QR code instead →</Link>
+        Make a QR code for a link, text, Wi-Fi network, contact card, email, phone call or SMS. <Link to="/qr/scan">Scan a QR code instead</Link>
       </ToolHeader>
       <div className="tool-layout">
         <div className="card stack">
@@ -127,7 +128,7 @@ export default function QrGenerator() {
               </div>
               <div className="row">
                 <Segmented label="Security" value={wifi.encryption} onChange={(v) => setWifi({ ...wifi, encryption: v })} options={[{ value: 'WPA', label: 'WPA/WPA2/WPA3' }, { value: 'WEP', label: 'WEP' }, { value: 'nopass', label: 'None' }]} />
-                <label className="check"><input type="checkbox" checked={wifi.hidden} onChange={(e) => setWifi({ ...wifi, hidden: e.target.checked })} /> Hidden network</label>
+                <Toggle checked={wifi.hidden} onChange={(v) => setWifi({ ...wifi, hidden: v })}>Hidden network</Toggle>
               </div>
               <p className="tiny muted">Anyone who scans this code gets the password. Phones join the network straight from the camera app.</p>
             </div>
@@ -182,8 +183,8 @@ export default function QrGenerator() {
             <Segmented label="Error correction level" value={ecc} onChange={setEcc} options={[{ value: 'L', label: 'L 7%' }, { value: 'M', label: 'M 15%' }, { value: 'Q', label: 'Q 25%' }, { value: 'H', label: 'H 30%' }]} />
             <span className="tiny muted">Higher = survives damage or a logo on top, but makes a denser code.</span>
           </div>
-          <label className="field"><span>Size: {size}px</span><input type="range" min={128} max={2048} step={64} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
-          <label className="field"><span>Quiet zone (margin): {margin} modules</span><input type="range" min={0} max={10} value={margin} onChange={(e) => setMargin(Number(e.target.value))} /></label>
+          <label className="field"><span>Size: {size}px</span><RangeBubble min={128} max={2048} step={64} value={size} format={(v) => `${v}px`} onChange={(e) => setSize(Number(e.target.value))} /></label>
+          <label className="field"><span>Quiet zone (margin): {margin} modules</span><RangeBubble min={0} max={10} value={margin} format={(v) => `${v} modules`} onChange={(e) => setMargin(Number(e.target.value))} /></label>
           <div className="row">
             <label className="field"><span>Foreground</span><input type="color" className="input" value={fg} onChange={(e) => setFg(e.target.value)} /></label>
             <label className="field"><span>Background</span><input type="color" className="input" value={bg} onChange={(e) => setBg(e.target.value)} /></label>

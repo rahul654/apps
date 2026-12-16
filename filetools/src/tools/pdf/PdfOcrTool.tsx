@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { DownloadButton, ToolHeader } from '../../components/common';
+import { DownloadButton, Toggle, ToolHeader } from '../../components/common';
 import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
 import { LicenceList, ocrLicenceLinks } from '../../components/Licences';
 import { bytesToBlob, pdfBlob, type OutputFile } from '../../lib/download';
 import { baseName, formatBytes } from '../../lib/format';
+import { ProgressButton } from '../../lib/motion/motion';
 import { canvasToPng, isCancelled, PSM_LABEL, type PageSegMode } from '../../lib/ocr/engine';
 import type { OcrModel } from '../../lib/ocr/langs';
 import { fitCanvas, releaseCanvas, rotateCanvas } from '../../lib/ocr/imageOps';
@@ -243,8 +244,8 @@ export default function PdfOcrTool() {
             <span>Pages (blank = all {pdf.doc.numPages})</span>
             <input className="input" placeholder="e.g. 1-3,5" value={range} disabled={running} onChange={(e) => setRange(e.target.value)} />
           </label>
-          <label className="check small"><input type="checkbox" checked={force} disabled={running} onChange={(e) => setForce(e.target.checked)} /> Force OCR on all pages (even ones that already have text)</label>
-          <label className="check small"><input type="checkbox" checked={autoOrient} disabled={running} onChange={(e) => setAutoOrient(e.target.checked)} /> Detect sideways or upside-down pages</label>
+          <Toggle small checked={force} disabled={running} onChange={setForce}>Force OCR on all pages (even ones that already have text)</Toggle>
+          <Toggle small checked={autoOrient} disabled={running} onChange={setAutoOrient}>Detect sideways or upside-down pages</Toggle>
           {status && (
             <div className="stack-sm">
               <span className="small">{status.label}</span>
@@ -253,7 +254,7 @@ export default function PdfOcrTool() {
           )}
           {error && <Notice kind="error">{error}</Notice>}
           <div className="row">
-            <button type="button" className="btn primary" onClick={run} disabled={running}>{running ? 'Working…' : 'Make searchable'}</button>
+            <ProgressButton className="btn primary" onClick={run} busy={running} progress={pages.length ? doneCount / pages.length : null} busyLabel="Making the PDF searchable">Make searchable</ProgressButton>
             {running && <button type="button" className="btn" onClick={cancel}>Cancel</button>}
           </div>
           <p className="tiny muted">Each page is rendered at {DPI} dpi and recognised in your browser — roughly 2–10 seconds per page depending on your device and the amount of text.</p>

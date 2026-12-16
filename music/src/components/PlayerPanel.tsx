@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useGlide } from '../lib/motion/motion';
 import { formatClip, formatTime, type Clip, type Mode } from '../lib/playback';
 import {
   attachPlayer,
@@ -49,6 +50,7 @@ export function PlayerPanel() {
   const item = currentItem(s);
   const playing = s.status === 'playing' || s.status === 'loading';
   const viewTotal = s.view?.total ?? 0;
+  const modeGlide = useGlide<HTMLDivElement>(s.prefs.mode, 'label.on');
 
   useEffect(() => attachPlayer(hostRef.current!), []);
 
@@ -110,7 +112,8 @@ export function PlayerPanel() {
         </button>
       </div>
 
-      <div className="segmented" role="radiogroup" aria-label="Play mode">
+      <div className="segmented mo-glide" role="radiogroup" aria-label="Play mode" ref={modeGlide.rowRef}>
+        <span className="mo-glide-pill" ref={modeGlide.pillRef} aria-hidden="true" />
         {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (
           <label key={m} className={s.prefs.mode === m ? 'on' : undefined}>
             <input type="radio" name="mode" value={m} checked={s.prefs.mode === m} onChange={() => setMode(m)} />

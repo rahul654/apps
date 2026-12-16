@@ -5,6 +5,7 @@ import { HashRouter } from 'react-router-dom';
 import App from './App';
 import { SCRIPT_URL } from './lib/env';
 import { startAuthWatch } from './store/auth';
+import './lib/motion/motion.css';
 import './index.css';
 
 if (SCRIPT_URL) startAuthWatch();

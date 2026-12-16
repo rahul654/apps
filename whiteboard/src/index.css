@@ -20,6 +20,13 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.05);
   --focus: 0 0 0 3px rgba(31, 95, 214, 0.4);
+  /* Motion kit (lib/motion/motion.css) colours, from the tokens above. The app's danger colour is --warn. */
+  --mo-accent: var(--accent);
+  --mo-danger: var(--warn);
+  --mo-track: var(--border-strong);
+  --mo-pill: var(--accent-soft);
+  --mo-skel: var(--border);
+  --mo-skel-shine: rgba(255, 255, 255, 0.6);
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 15px;
@@ -50,6 +57,7 @@
     --info-border: #263a5c;
     --shadow: none;
     --focus: 0 0 0 3px rgba(122, 167, 245, 0.5);
+    --mo-skel-shine: rgba(255, 255, 255, 0.06);
     color-scheme: dark;
   }
 }
@@ -74,6 +82,7 @@
   --info-border: #263a5c;
   --shadow: none;
   --focus: 0 0 0 3px rgba(122, 167, 245, 0.5);
+  --mo-skel-shine: rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -167,7 +176,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .rename-input { width: 100%; }
 .empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .footnote { margin-top: 8px; }
-
+/* Skeleton cards while the boards load (motion kit skeleton handoff). */
+.skel-card { pointer-events: none; }
+.skel-thumb { display: block; aspect-ratio: 16 / 10; border-radius: var(--radius) var(--radius) 0 0; }
+.skel-line { display: block; height: 13px; width: 70%; margin: 4px 0 3px; }
+.skel-line.short { width: 40%; height: 10px; }
 .menu-wrap { position: relative; flex: none; }
 .menu { position: absolute; top: calc(100% + 4px); z-index: 30; min-width: 210px; padding: 5px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
 .menu.end { right: 0; }

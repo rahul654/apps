@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { iconSets, loadSet, searchIcons, SETS, type Prefix } from '../../lib/icons';
+import { useGlide } from '../../lib/motion/motion';
 import { useStore } from '../../store/createStore';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
@@ -26,6 +27,7 @@ export function IconPicker({
   const [query, setQuery] = useState('');
   const sets = useStore(iconSets);
   const state = sets[prefix];
+  const { rowRef, pillRef } = useGlide<HTMLDivElement>(prefix);
 
   useEffect(() => {
     if (!state) loadSet(prefix).catch(() => undefined);
@@ -43,7 +45,8 @@ export function IconPicker({
         </button>
       </div>
       <div className="dialog-body stack">
-        <div className="icon-sets" role="group" aria-label="Icon set">
+        <div className="icon-sets mo-glide" role="group" aria-label="Icon set" ref={rowRef}>
+          <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
           {prefixes.map((p) => (
             <button key={p} type="button" className="btn small seg-btn" aria-pressed={p === prefix} onClick={() => setPrefix(p)}>
               {SETS[p].title} <span className="tiny muted mono">{p}</span>

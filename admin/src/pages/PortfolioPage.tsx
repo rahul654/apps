@@ -13,6 +13,7 @@ import { SocialLinks } from '../components/portfolio/SocialLinks';
 import seedJson from '../data/portfolio-seed.json';
 import { fieldId, friendlyMessage, parentPath, parsePortfolio, PortfolioError, type PortfolioContent } from '../lib/portfolio';
 import { setAt } from '../lib/portfolioEdit';
+import { Reveal } from '../lib/motion/motion';
 import { useStore } from '../store/createStore';
 import { discard, dismissConflict, edit, loadPortfolio, portfolio, replaceWorking, save } from '../store/portfolio';
 
@@ -135,13 +136,16 @@ function Editor({ content, run }: { content: PortfolioContent; run: Run }) {
           <TextField label="GitHub profile URL" path={['githubProfile']} value={content.githubProfile} run={run} url placeholder="https://github.com/…" />
         </div>
         <label className="switch" htmlFor="pf-showGithubProfile">
-          <input
-            id="pf-showGithubProfile"
-            type="checkbox"
-            role="switch"
-            checked={content.showGithubProfile}
-            onChange={(e) => run((c) => setAt(c, ['showGithubProfile'], e.target.checked))}
-          />
+          <span className="mo-switch">
+            <input
+              id="pf-showGithubProfile"
+              type="checkbox"
+              role="switch"
+              checked={content.showGithubProfile}
+              onChange={(e) => run((c) => setAt(c, ['showGithubProfile'], e.target.checked))}
+            />
+            <span className="mo-switch-knob" aria-hidden="true" />
+          </span>
           <span>Show the GitHub contributions calendar on About</span>
         </label>
       </Section>
@@ -268,9 +272,6 @@ export function PortfolioPage() {
     <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
   );
 
-  if (st.load === 'idle' || st.load === 'loading') {
-    return <LoadingPage label="Loading the portfolio…" />;
-  }
   if (st.load === 'error') {
     return (
       <main className="page narrow">
@@ -289,99 +290,101 @@ export function PortfolioPage() {
   }
 
   return (
-    <main className={`page${dirty ? ' has-savebar' : ''}`}>
-      {importInput}
-      <EditorHeader
-        title="Portfolio"
-        revision={revision}
-        updatedAt={updatedAt}
-        dirty={dirty}
-        saving={saving}
-        canSave={!!working}
-        onSave={() => void doSave()}
-        onDiscard={() => setConfirmDiscard(true)}
-        onImport={() => fileRef.current?.click()}
-        onExport={() => working && downloadJson(working, `portfolio-content-r${revision}${dirty ? '-edited' : ''}.json`)}
-        canExport={!!working}
-        onHistory={() => setHistory(true)}
-        extra={
-          <a className="btn" href={SITE_URL} target="_blank" rel="noopener noreferrer">
-            <Icon name="external" />
-            View site
-          </a>
-        }
-      />
-
-      {notice && (
-        <Banner kind={notice.kind} onDismiss={() => setNotice(null)}>
-          {notice.text}
-        </Banner>
-      )}
-      {st.saveError && !notice && <Banner kind="error">{st.saveError}</Banner>}
-      {conflict !== null && (
-        <Banner
-          kind="warn"
-          actions={
-            <span className="row wrap">
-              <button type="button" className="btn small" onClick={() => void loadPortfolio(true)}>
-                Reload and lose your changes
-              </button>
-              <button type="button" className="btn small ghost" onClick={dismissConflict}>
-                Keep editing
-              </button>
-            </span>
+    <Reveal loading={st.load === 'idle' || st.load === 'loading'} skeleton={<LoadingPage label="Loading the portfolio…" kind="portfolio" />}>
+      <main className={`page${dirty ? ' has-savebar' : ''}`}>
+        {importInput}
+        <EditorHeader
+          title="Portfolio"
+          revision={revision}
+          updatedAt={updatedAt}
+          dirty={dirty}
+          saving={saving}
+          canSave={!!working}
+          onSave={() => void doSave()}
+          onDiscard={() => setConfirmDiscard(true)}
+          onImport={() => fileRef.current?.click()}
+          onExport={() => working && downloadJson(working, `portfolio-content-r${revision}${dirty ? '-edited' : ''}.json`)}
+          canExport={!!working}
+          onHistory={() => setHistory(true)}
+          extra={
+            <a className="btn" href={SITE_URL} target="_blank" rel="noopener noreferrer">
+              <Icon name="external" />
+              View site
+            </a>
           }
-        >
-          Changed elsewhere (now revision {conflict}). Export JSON first if you want a copy of your changes.
-        </Banner>
-      )}
+        />
 
-      {!working ? (
-        <div className="card stack empty-state">
-          <span className="empty-icon" aria-hidden="true">
-            <Icon name="portfolio" />
-          </span>
-          <h2>No portfolio saved yet</h2>
-          <p className="muted">Start from the content the portfolio page ships with, or import a portfolio JSON file.</p>
-          <div className="row wrap">
-            <button type="button" className="btn primary" onClick={startFromSite}>
-              Start from the current site
-            </button>
-            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-              Import JSON file
-            </button>
+        {notice && (
+          <Banner kind={notice.kind} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Banner>
+        )}
+        {st.saveError && !notice && <Banner kind="error">{st.saveError}</Banner>}
+        {conflict !== null && (
+          <Banner
+            kind="warn"
+            actions={
+              <span className="row wrap">
+                <button type="button" className="btn small" onClick={() => void loadPortfolio(true)}>
+                  Reload and lose your changes
+                </button>
+                <button type="button" className="btn small ghost" onClick={dismissConflict}>
+                  Keep editing
+                </button>
+              </span>
+            }
+          >
+            Changed elsewhere (now revision {conflict}). Export JSON first if you want a copy of your changes.
+          </Banner>
+        )}
+
+        {!working ? (
+          <div className="card stack empty-state">
+            <span className="empty-icon" aria-hidden="true">
+              <Icon name="portfolio" />
+            </span>
+            <h2>No portfolio saved yet</h2>
+            <p className="muted">Start from the content the portfolio page ships with, or import a portfolio JSON file.</p>
+            <div className="row wrap">
+              <button type="button" className="btn primary" onClick={startFromSite}>
+                Start from the current site
+              </button>
+              <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+                Import JSON file
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <Editor content={working} run={run} />
-      )}
-      <ResumeCard />
+        ) : (
+          <Editor content={working} run={run} />
+        )}
+        <ResumeCard />
 
-      <SaveBar dirty={dirty} saving={saving} onSave={() => void doSave()} onDiscard={() => setConfirmDiscard(true)} />
-      {history && <HistoryDialog dirty={dirty} onClose={() => setHistory(false)} onRestored={(rev) => flash('ok', `Restored. Now revision ${rev}.`)} />}
-      {confirmDiscard && (
-        <ConfirmDialog
-          title="Discard changes?"
-          body="Every change since the last save is thrown away."
-          confirmLabel="Discard"
-          danger
-          onConfirm={() => {
-            discard();
-            setConfirmDiscard(false);
-            setNotice(null);
-          }}
-          onClose={() => setConfirmDiscard(false)}
-        />
-      )}
-      {pendingImport && (
-        <ConfirmDialog
-          title="Replace the working copy?"
-          body={`${pendingImport.fileName} has ${pendingImport.content.projects.length} projects. It replaces everything in the editor (nothing is saved until you press Save).`}
-          confirmLabel="Replace"
-          onConfirm={() => applyImport(pendingImport.content, pendingImport.fileName)}
-          onClose={() => setPendingImport(null)}
-        />
-      )}
-    </main>
+        <SaveBar dirty={dirty} saving={saving} onSave={() => void doSave()} onDiscard={() => setConfirmDiscard(true)} />
+        {history && <HistoryDialog dirty={dirty} onClose={() => setHistory(false)} onRestored={(rev) => flash('ok', `Restored. Now revision ${rev}.`)} />}
+        {confirmDiscard && (
+          <ConfirmDialog
+            title="Discard changes?"
+            body="Every change since the last save is thrown away."
+            confirmLabel="Discard"
+            danger
+            onConfirm={() => {
+              discard();
+              setConfirmDiscard(false);
+              setNotice(null);
+            }}
+            onClose={() => setConfirmDiscard(false)}
+          />
+        )}
+        {pendingImport && (
+          <ConfirmDialog
+            title="Replace the working copy?"
+            body={`${pendingImport.fileName} has ${pendingImport.content.projects.length} projects. It replaces everything in the editor (nothing is saved until you press Save).`}
+            confirmLabel="Replace"
+            onConfirm={() => applyImport(pendingImport.content, pendingImport.fileName)}
+            onClose={() => setPendingImport(null)}
+          />
+        )}
+      </main>
+    </Reveal>
   );
 }

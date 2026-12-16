@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DownloadButton, ToolHeader } from '../../../components/common';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { DownloadButton, Toggle, ToolHeader } from '../../../components/common';
 import { errorMessage, Loading, Notice, ProgressBar } from '../../../components/Feedback';
 import { uid } from '../../../lib/array';
+import { HoldButton, ProgressButton, RangeBubble, useGlide } from '../../../lib/motion/motion';
 import { bytesToBlob, pdfBlob, type OutputFile } from '../../../lib/download';
 import { baseName, formatBytes } from '../../../lib/format';
 import { translateObject, type EditorObject, type FormFieldInfo, type FormValue, type TextObj } from '../../../lib/pdf/editorModel';
@@ -60,6 +61,17 @@ function Swatches({ colors, value, onChange, label }: { colors: string[]; value:
         ))}
       </div>
       <input type="color" className="input" aria-label={`Custom ${label.toLowerCase()}`} value={value ?? '#000000'} onChange={(e) => onChange(e.target.value)} style={{ width: 40, minHeight: 30 }} />
+    </div>
+  );
+}
+
+/** The editor's toolbar; the highlight behind the active tool glides to the picked one. */
+function EditorToolbar({ tool, children }: { tool: Tool; children: ReactNode }) {
+  const { rowRef, pillRef } = useGlide<HTMLDivElement>(tool);
+  return (
+    <div className="editor-toolbar mo-glide" role="toolbar" aria-label="Editing tools" ref={rowRef}>
+      <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
+      {children}
     </div>
   );
 }
@@ -451,7 +463,7 @@ export default function EditorTool() {
 
   return (
     <div className="editor">
-      <div className="editor-toolbar" role="toolbar" aria-label="Editing tools">
+      <EditorToolbar tool={tool}>
         {TOOLBAR.map((t) => (
           <button key={t.tool} type="button" className="tool-btn" aria-pressed={tool === t.tool} title={t.title} onClick={() => { finishTextEdit(); setTool(t.tool); if (t.tool !== 'select') setSelectedId(null); }}>
             <span className="ti" aria-hidden="true">{t.icon}</span>
@@ -489,11 +501,15 @@ export default function EditorTool() {
         <button type="button" className="btn ghost small icon" onClick={() => zoomStep(1)} aria-label="Zoom in">+</button>
         <button type="button" className="btn ghost small" onClick={fitWidth}>Fit</button>
         <span className="spacer" style={{ flex: 1, minWidth: 8 }} />
-        <button type="button" className="btn small" onClick={() => { if (!dirty || confirm('Discard your changes and open another file?')) picker.reset(); }}>Close</button>
-        <button type="button" className="btn primary small" onClick={save} disabled={saving !== null || !pages}>
-          {saving !== null ? 'Saving…' : '💾 Save PDF'}
-        </button>
-      </div>
+        {dirty ? (
+          <HoldButton className="btn small" onConfirm={picker.reset} hint="Hold to discard your changes" title="Hold to discard your changes and open another file">Close</HoldButton>
+        ) : (
+          <button type="button" className="btn small" onClick={picker.reset}>Close</button>
+        )}
+        <ProgressButton className="btn primary small" onClick={save} busy={saving !== null} progress={saving} busyLabel="Saving" disabled={!pages}>
+          💾 Save PDF
+        </ProgressButton>
+      </EditorToolbar>
 
       <div className="editor-body">
         <nav className="editor-thumbs" aria-label="Pages">
@@ -576,22 +592,22 @@ export default function EditorTool() {
                   />
                   {(strokeTarget.type === 'rect' || strokeTarget.type === 'ellipse') && (
                     <>
-                      <label className="check small"><input type="checkbox" checked={strokeTarget.stroke === null} onChange={(e) => updateSelected({ stroke: e.target.checked ? null : '#111111' })} /> No outline</label>
+                      <Toggle small checked={strokeTarget.stroke === null} onChange={(v) => updateSelected({ stroke: v ? null : '#111111' })}>No outline</Toggle>
                       <span className="field-label">Fill</span>
                       <Swatches label="Fill colour" colors={COLORS} value={strokeTarget.fill} onChange={(c) => updateSelected({ fill: c })} />
-                      <label className="check small"><input type="checkbox" checked={strokeTarget.fill === null} onChange={(e) => updateSelected({ fill: e.target.checked ? null : '#ffe14d' })} /> No fill</label>
+                      <Toggle small checked={strokeTarget.fill === null} onChange={(v) => updateSelected({ fill: v ? null : '#ffe14d' })}>No fill</Toggle>
                     </>
                   )}
                   <label className="field">
                     <span>Thickness: {'strokeWidth' in strokeTarget ? strokeTarget.strokeWidth : strokeTarget.width}pt</span>
-                    <input type="range" min={0.5} max={strokeTarget.type === 'path' && strokeTarget.highlighter ? 40 : 20} step={0.5} value={'strokeWidth' in strokeTarget ? strokeTarget.strokeWidth : strokeTarget.width} onChange={(e) => updateSelected(strokeTarget.type === 'rect' || strokeTarget.type === 'ellipse' ? { strokeWidth: Number(e.target.value) } : { width: Number(e.target.value) })} />
+                    <RangeBubble min={0.5} max={strokeTarget.type === 'path' && strokeTarget.highlighter ? 40 : 20} step={0.5} value={'strokeWidth' in strokeTarget ? strokeTarget.strokeWidth : strokeTarget.width} format={(v) => `${v}pt`} onChange={(e) => updateSelected(strokeTarget.type === 'rect' || strokeTarget.type === 'ellipse' ? { strokeWidth: Number(e.target.value) } : { width: Number(e.target.value) })} />
                   </label>
                   <label className="field">
                     <span>Opacity: {Math.round(strokeTarget.opacity * 100)}%</span>
-                    <input type="range" min={0.1} max={1} step={0.05} value={strokeTarget.opacity} onChange={(e) => updateSelected({ opacity: Number(e.target.value) })} />
+                    <RangeBubble min={0.1} max={1} step={0.05} value={strokeTarget.opacity} format={(v) => `${Math.round(v * 100)}%`} onChange={(e) => updateSelected({ opacity: Number(e.target.value) })} />
                   </label>
                   {strokeTarget.type === 'line' && (
-                    <label className="check small"><input type="checkbox" checked={strokeTarget.arrow} onChange={(e) => updateSelected({ arrow: e.target.checked })} /> Arrow head</label>
+                    <Toggle small checked={strokeTarget.arrow} onChange={(v) => updateSelected({ arrow: v })}>Arrow head</Toggle>
                   )}
                 </>
               )}
@@ -601,7 +617,7 @@ export default function EditorTool() {
                     <button type="button" className="btn small" aria-pressed={selected.color === 'white'} onClick={() => updateSelected({ color: 'white' })}>White</button>
                     <button type="button" className="btn small" aria-pressed={selected.color === 'black'} onClick={() => updateSelected({ color: 'black' })}>Black</button>
                   </div>
-                  <label className="check small"><input type="checkbox" checked={selected.secure} onChange={(e) => updateSelected({ secure: e.target.checked })} /> Secure redact (flattens page to image)</label>
+                  <Toggle small checked={selected.secure} onChange={(v) => updateSelected({ secure: v })}>Secure redact (flattens page to image)</Toggle>
                   <p className="tiny muted">
                     {selected.secure
                       ? 'On save, this whole page is turned into an image with the box burned in, so the covered text is really removed. The page’s text becomes unselectable.'
@@ -629,13 +645,13 @@ export default function EditorTool() {
                   <Swatches label="Line colour" colors={COLORS} value={style.stroke} onChange={(c) => setStyle({ ...style, stroke: c })} />
                   <label className="field">
                     <span>Thickness: {style.strokeWidth}pt</span>
-                    <input type="range" min={0.5} max={20} step={0.5} value={style.strokeWidth} onChange={(e) => setStyle({ ...style, strokeWidth: Number(e.target.value) })} />
+                    <RangeBubble min={0.5} max={20} step={0.5} value={style.strokeWidth} format={(v) => `${v}pt`} onChange={(e) => setStyle({ ...style, strokeWidth: Number(e.target.value) })} />
                   </label>
                   {(tool === 'rect' || tool === 'ellipse') && (
                     <>
                       <span className="field-label">Fill</span>
                       <Swatches label="Fill colour" colors={COLORS} value={style.fill} onChange={(c) => setStyle({ ...style, fill: c })} />
-                      <label className="check small"><input type="checkbox" checked={style.fill === null} onChange={(e) => setStyle({ ...style, fill: e.target.checked ? null : '#ffe14d' })} /> No fill</label>
+                      <Toggle small checked={style.fill === null} onChange={(v) => setStyle({ ...style, fill: v ? null : '#ffe14d' })}>No fill</Toggle>
                     </>
                   )}
                 </>
@@ -646,7 +662,7 @@ export default function EditorTool() {
                   <Swatches label="Highlight colour" colors={HIGHLIGHTS} value={style.highlight} onChange={(c) => setStyle({ ...style, highlight: c })} />
                   <label className="field">
                     <span>Width: {style.highlightWidth}pt</span>
-                    <input type="range" min={4} max={40} value={style.highlightWidth} onChange={(e) => setStyle({ ...style, highlightWidth: Number(e.target.value) })} />
+                    <RangeBubble min={4} max={40} value={style.highlightWidth} format={(v) => `${v}pt`} onChange={(e) => setStyle({ ...style, highlightWidth: Number(e.target.value) })} />
                   </label>
                 </>
               )}
@@ -660,7 +676,7 @@ export default function EditorTool() {
             <section className="stack-sm" aria-label="Form">
               <h3>Form</h3>
               <p className="small muted">{new Set(fields.map((f) => f.name)).size} fillable field{fields.length === 1 ? '' : 's'} detected — type directly into them on the page (Select tool).</p>
-              <label className="check small"><input type="checkbox" checked={flatten} onChange={(e) => setFlatten(e.target.checked)} /> Flatten form on save (no longer editable)</label>
+              <Toggle small checked={flatten} onChange={setFlatten}>Flatten form on save (no longer editable)</Toggle>
             </section>
           )}
 

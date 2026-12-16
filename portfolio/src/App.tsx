@@ -6,8 +6,11 @@ import Home from './components/Home/Home';
 import Navbar from './components/Navbar';
 import Pre from './components/Pre';
 import Projects from './components/Projects/Projects';
+import ResumeSkeleton from './components/Resume/ResumeSkeleton';
 import ScrollToTop from './components/ScrollToTop';
+import { useSlow } from './hooks/reveal';
 import { loadContent } from './lib/content';
+import { Reveal } from './lib/motion/motion';
 import { ContentContext } from './store/content';
 import { startResumeInfo } from './store/resume';
 import type { Content } from './types';
@@ -42,6 +45,8 @@ function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
 export default function App() {
   const load = useLoadedContent();
   const content = load.status === 'ready' ? load.content : null;
+  // The page sweeps in after the preloader only after a real wait (not for a saved copy).
+  const slowLoad = useSlow(load.status === 'loading');
 
   useEffect(() => {
     startResumeInfo();
@@ -55,38 +60,52 @@ export default function App() {
     <>
       <Pre loading={load.status === 'loading'} />
       {content && (
-        <ContentContext.Provider value={content}>
-          <a className="skip-link" href="#main" onClick={skipToContent}>
-            Skip to content
-          </a>
-          <div className="app">
-            <Navbar />
-            <ScrollToTop />
-            <main id="main" tabIndex={-1}>
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/project" element={<Projects />} />
-                <Route path="/about" element={<About />} />
-                <Route
-                  path="/resume"
-                  element={
-                    <Suspense fallback={<div className="page resume-section"><div className="resume-loading" /></div>}>
-                      <Resume />
-                    </Suspense>
-                  }
-                />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </main>
-            <Footer />
-          </div>
-        </ContentContext.Provider>
+        <a className="skip-link" href="#main" onClick={skipToContent}>
+          Skip to content
+        </a>
       )}
-      {load.status === 'error' && (
-        <p className="load-error" role="alert">
-          This page couldn't load. Please reload it.
-        </p>
-      )}
+      <Reveal loading={slowLoad} skeleton={null}>
+        {content && (
+          <ContentContext.Provider value={content}>
+            <div className="app">
+              <Navbar />
+              <ScrollToTop />
+              <main id="main" tabIndex={-1}>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/project" element={<Projects />} />
+                  <Route path="/about" element={<About />} />
+                  <Route
+                    path="/resume"
+                    element={
+                      <Suspense
+                        fallback={
+                          <div className="page resume-section">
+                            <div className="container section-tight resume-content">
+                              <div className="resume-viewer">
+                                <ResumeSkeleton />
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      >
+                        <Resume />
+                      </Suspense>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </main>
+              <Footer />
+            </div>
+          </ContentContext.Provider>
+        )}
+        {load.status === 'error' && (
+          <p className="load-error" role="alert">
+            This page couldn't load. Please reload it.
+          </p>
+        )}
+      </Reveal>
     </>
   );
 }

@@ -3,6 +3,7 @@ import { CATEGORIES, type CategoryId } from '../lib/categories';
 import { todayISO } from '../lib/date';
 import { newId } from '../lib/id';
 import { centsToInput, parseAmount, parseNumber, sumShares } from '../lib/money';
+import { useGlide } from '../lib/motion/motion';
 import { computeSplit } from '../lib/split';
 import { useApp } from '../store/AppStore';
 import { ME, type Expense, type ID, type Person, type Share, type SplitMethod } from '../types';
@@ -65,6 +66,7 @@ export function ExpenseForm({ onClose, expense, defaultGroupId = null, defaultFr
       : {},
   );
   const [method, setMethod] = useState<SplitMethod>(expense?.splitMethod ?? 'equal');
+  const methodGlide = useGlide<HTMLDivElement>(method);
   const [inputs, setInputs] = useState<InputsByMethod>(() => initialInputs(expense));
   const [excluded, setExcluded] = useState<Set<ID>>(
     () =>
@@ -312,7 +314,8 @@ export function ExpenseForm({ onClose, expense, defaultGroupId = null, defaultFr
 
           <div className="field">
             <span>Split</span>
-            <div className="segmented">
+            <div className="segmented mo-glide" ref={methodGlide.rowRef}>
+              <span className="mo-glide-pill" ref={methodGlide.pillRef} aria-hidden="true" />
               {METHODS.map((m) => (
                 <button
                   key={m.id}

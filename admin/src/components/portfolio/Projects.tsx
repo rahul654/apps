@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fieldId, isUrlOk, type Project } from '../../lib/portfolio';
 import { addItem, moveItem, newProject, pathString, removeItem } from '../../lib/portfolioEdit';
-import { ConfirmDialog } from '../ConfirmDialog';
+import { HoldButton } from '../../lib/motion/motion';
 import { Icon } from '../Icon';
 import { focusSoon, TextField, type Run } from './fields';
 
@@ -56,19 +56,18 @@ function ProjectCard({ project, index, count, run, onDelete }: { project: Projec
             <Icon name="down" />
             Down
           </button>
-          <button type="button" className="btn small danger" onClick={onDelete}>
+          <HoldButton className="btn small danger" hint="Hold to delete" onConfirm={onDelete}>
             <Icon name="trash" />
             Delete project
-          </button>
+          </HoldButton>
         </div>
       </fieldset>
     </li>
   );
 }
 
-/** The project cards: title, description, links and image; add, delete (asks first), reorder. */
+/** The project cards: title, description, links and image; add, delete (hold to confirm), reorder. */
 export function Projects({ projects, run }: { projects: readonly Project[]; run: Run }) {
-  const [toDelete, setToDelete] = useState<number | null>(null);
   const listId = fieldId(pathString(['projects']));
   return (
     <div className="stack" id={listId} tabIndex={-1}>
@@ -77,7 +76,16 @@ export function Projects({ projects, run }: { projects: readonly Project[]; run:
       ) : (
         <ol className="pf-list pf-projects">
           {projects.map((p, i) => (
-            <ProjectCard key={i} project={p} index={i} count={projects.length} run={run} onDelete={() => setToDelete(i)} />
+            <ProjectCard
+              key={i}
+              project={p}
+              index={i}
+              count={projects.length}
+              run={run}
+              onDelete={() => {
+                if (run((c) => removeItem(c, ['projects'], i))) focusSoon(projects.length > 1 ? fieldId(pathString(['projects', Math.min(i, projects.length - 2)])) : 'pf-project-add');
+              }}
+            />
           ))}
         </ol>
       )}
@@ -94,20 +102,6 @@ export function Projects({ projects, run }: { projects: readonly Project[]; run:
           Add project
         </button>
       </div>
-      {toDelete !== null && projects[toDelete] && (
-        <ConfirmDialog
-          title={`Delete “${projects[toDelete].title || `Project ${toDelete + 1}`}”?`}
-          body="The project is removed from the working copy (nothing is saved until you press Save)."
-          confirmLabel="Delete"
-          danger
-          onConfirm={() => {
-            const i = toDelete;
-            setToDelete(null);
-            if (run((c) => removeItem(c, ['projects'], i))) focusSoon(projects.length > 1 ? fieldId(pathString(['projects', Math.min(i, projects.length - 2)])) : 'pf-project-add');
-          }}
-          onClose={() => setToDelete(null)}
-        />
-      )}
     </div>
   );
 }

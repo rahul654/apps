@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { GROUP_TYPES } from '../lib/categories';
 import { involves } from '../lib/balances';
 import { newId } from '../lib/id';
+import { useGlide } from '../lib/motion/motion';
 import { useApp } from '../store/AppStore';
 import { ME, type Group, type GroupType, type ID, type Person } from '../types';
 import { Avatar } from './Avatar';
@@ -15,6 +16,7 @@ export function GroupForm({ onClose, group }: { onClose: () => void; group?: Gro
 
   const [name, setName] = useState(group?.name ?? '');
   const [type, setType] = useState<GroupType>(group?.type ?? 'trip');
+  const typeGlide = useGlide<HTMLDivElement>(type);
   const [members, setMembers] = useState<Set<ID>>(() => new Set(group?.memberIds ?? [ME]));
   const [simplify, setSimplify] = useState(group?.simplifyDebts ?? true);
   const [newPeople, setNewPeople] = useState<Person[]>([]);
@@ -79,7 +81,8 @@ export function GroupForm({ onClose, group }: { onClose: () => void; group?: Gro
 
           <div className="field">
             <span>Type</span>
-            <div className="segmented">
+            <div className="segmented mo-glide" ref={typeGlide.rowRef}>
+              <span className="mo-glide-pill" ref={typeGlide.pillRef} aria-hidden="true" />
               {GROUP_TYPES.map((t) => (
                 <button key={t.id} type="button" className={t.id === type ? 'active' : ''} onClick={() => setType(t.id)}>
                   {t.icon} {t.label}
@@ -144,7 +147,10 @@ export function GroupForm({ onClose, group }: { onClose: () => void; group?: Gro
           </div>
 
           <label className="toggle">
-            <input type="checkbox" checked={simplify} onChange={(e) => setSimplify(e.target.checked)} />
+            <span className="mo-switch">
+              <input type="checkbox" role="switch" checked={simplify} onChange={(e) => setSimplify(e.target.checked)} />
+              <span className="mo-switch-knob" aria-hidden="true" />
+            </span>
             <span>
               <strong>Simplify group debts</strong>
               <small className="muted">Combine debts so the group needs as few repayments as possible.</small>

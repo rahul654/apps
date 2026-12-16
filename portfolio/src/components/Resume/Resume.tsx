@@ -5,6 +5,7 @@ import { forgetResume, getResume, peekResume, ResumeError, type ResumeFile } fro
 import { setResumeInfo, useResumeInfo } from '../../store/resume';
 import AppsShowcase from '../AppsShowcase';
 import PageHead from '../PageHead';
+import ResumeSkeleton from './ResumeSkeleton';
 import ResumeViewer from './ResumeViewer';
 
 type FileLoad = { status: 'loading' } | { status: 'empty' } | { status: 'ready'; file: ResumeFile } | { status: 'error'; message: string };
@@ -101,9 +102,13 @@ export default function Resume() {
 
   return (
     <div className="page resume-section">
-      <PageHead eyebrow="Resume" title="My resume" lead="The full picture of my experience, as a PDF." actions={actions} />
+      <PageHead title="My resume" lead="The full picture of my experience, as a PDF." actions={actions} />
       <div className="container section-tight resume-content">
-        {load.status === 'loading' && <div className="resume-loading" role="status" aria-label="Loading the resume" />}
+        {load.status === 'loading' && (
+          <div className="resume-viewer">
+            <ResumeSkeleton />
+          </div>
+        )}
 
         {load.status === 'empty' && (
           <div className="resume-message">

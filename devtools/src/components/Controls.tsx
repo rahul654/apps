@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { useGlide } from '../lib/motion/motion';
 
 interface SegmentedProps<T extends string | number> {
   label: string;
@@ -11,10 +12,12 @@ interface SegmentedProps<T extends string | number> {
 /** Radio group styled as a segmented control (native arrow-key navigation). */
 export function Segmented<T extends string | number>({ label, value, options, onChange, hideLabel }: SegmentedProps<T>) {
   const name = useId();
+  const glide = useGlide<HTMLDivElement>(value);
   return (
     <fieldset className="segmented-field">
       <legend className={hideLabel ? 'sr-only' : 'control-label'}>{label}</legend>
-      <div className="segmented">
+      <div className="segmented mo-glide" ref={glide.rowRef}>
+        <span className="mo-glide-pill" ref={glide.pillRef} aria-hidden="true" />
         {options.map((o) => (
           <label key={String(o.value)} title={o.title} className={o.value === value ? 'active' : ''}>
             <input type="radio" name={name} value={String(o.value)} checked={o.value === value} onChange={() => onChange(o.value)} />
@@ -29,7 +32,10 @@ export function Segmented<T extends string | number>({ label, value, options, on
 export function Checkbox({ label, checked, onChange, title }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; title?: string }) {
   return (
     <label className="checkbox" title={title}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="mo-switch">
+        <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="mo-switch-knob" aria-hidden="true" />
+      </span>
       <span>{label}</span>
     </label>
   );

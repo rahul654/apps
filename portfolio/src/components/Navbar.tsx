@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { FiArrowUpRight, FiGithub, FiMenu, FiX } from 'react-icons/fi';
+import { FiGithub, FiMenu, FiX } from 'react-icons/fi';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { initials } from '../lib/labels';
+import { useGlide } from '../lib/motion/motion';
 import { useContent } from '../store/content';
 import { useResumeInfo } from '../store/resume';
 
@@ -16,6 +17,7 @@ export default function NavBar() {
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const name = aboutCard.fullname.trim() || aboutCard.name.trim();
+  const glide = useGlide<HTMLDivElement>(`${pathname}|${hasResume}`, '[aria-current="page"]');
 
   // Close the mobile menu whenever the page changes, also via Back/Forward (not only via its own links).
   useEffect(() => {
@@ -63,7 +65,8 @@ export default function NavBar() {
         >
           {open ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}
         </button>
-        <div id="nav-menu" className={`nav-menu${open ? ' is-open' : ''}`}>
+        <div id="nav-menu" className={`nav-menu mo-glide${open ? ' is-open' : ''}`} ref={glide.rowRef}>
+          <span className="mo-glide-pill" ref={glide.pillRef} aria-hidden="true" />
           <ul className="nav-links">
             {links.map((link) => (
               <li key={link.to}>
@@ -74,7 +77,7 @@ export default function NavBar() {
             ))}
             <li>
               <a href="../" className="nav-link">
-                Apps <FiArrowUpRight aria-hidden="true" className="nav-link-icon" />
+                Apps
               </a>
             </li>
           </ul>

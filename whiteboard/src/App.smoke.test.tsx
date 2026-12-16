@@ -86,6 +86,13 @@ async function until<T>(fn: () => T, what = 'condition'): Promise<NonNullable<T>
 
 const click = async (el: Element) => act(async () => (el as HTMLElement).click());
 const byText = (root: ParentNode, selector: string, text: string) => [...root.querySelectorAll(selector)].find((b) => b.textContent?.includes(text)) as HTMLElement | undefined;
+const pointer = (el: Element, type: 'pointerdown' | 'pointerup') => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1 }));
+/** Presses a hold-to-confirm button for `ms`, then lets go. */
+async function hold(el: Element, ms: number) {
+  await act(async () => pointer(el, 'pointerdown'));
+  await act(() => new Promise((r) => setTimeout(r, ms)));
+  await act(async () => pointer(el, 'pointerup'));
+}
 const titles = (el: Element) => [...el.querySelectorAll('.board-title')].map((a) => a.textContent);
 
 async function type(input: HTMLInputElement, value: string) {
@@ -165,6 +172,9 @@ describe('library', () => {
     expect(menuBtn.getAttribute('aria-haspopup')).toBe('menu');
     await click(menuBtn);
     expect(menuBtn.getAttribute('aria-expanded')).toBe('true');
+    const popup = el.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(popup.classList.contains('mo-pop')).toBe(true);
+    expect(popup.style.transformOrigin).not.toBe('');
     expect(document.activeElement?.textContent).toBe('Rename');
     await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     expect(document.activeElement?.textContent).toBe('Duplicate');
@@ -178,13 +188,32 @@ describe('library', () => {
     expect(titles(el).sort()).toEqual(['Plan', 'Plan (copy)']);
 
     await click(el.querySelector('[aria-label="Actions for Plan (copy)"]')!);
-    await click(byText(el, '[role="menuitem"]', 'Delete')!);
+    const del = byText(el, '[role="menuitem"]', 'Delete')!;
+    await hold(del, 50);
+    expect(del.textContent).toContain('Hold to delete');
+    expect(el.querySelector('[role="menu"]')).not.toBeNull();
+    expect(titles(el)).toHaveLength(2);
+    await hold(del, 1000);
     await until(() => titles(el).length === 1, 'delete');
+    expect(el.querySelector('[role="menu"]')).toBeNull();
     expect(el.querySelector('.toast')?.textContent).toContain('Deleted Plan (copy)');
     await click(byText(el, '.toast button', 'Undo')!);
     await until(() => titles(el).length === 2, 'undo');
     expect(el.querySelector('.toast')).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  it('deletes a board by holding Enter on Delete', async () => {
+    const { el } = await renderAt('/', async (s) => {
+      await s.create({ title: 'Gone' });
+    });
+    await until(() => titles(el).length === 1);
+    await click(el.querySelector('[aria-label="Actions for Gone"]')!);
+    const del = byText(el, '[role="menuitem"]', 'Delete')!;
+    await act(async () => del.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await act(() => new Promise((r) => setTimeout(r, 1000)));
+    await until(() => titles(el).length === 0, 'delete');
+    expect(el.querySelector('.toast')?.textContent).toContain('Deleted Gone');
   });
 
   it('renames inline from the card menu', async () => {

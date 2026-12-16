@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { fontsVersion, getLoadedFont, subscribeFonts } from '../../../../lib/fonts/loader';
 import { cssFontFamily, FONT_FAMILIES, fontDef, type FontId } from '../../../../lib/fonts/registry';
+import { useOrigin } from '../../../../lib/motion/motion';
 
 /**
  * Font family picker. Each name is shown in its own font when that font is available
@@ -13,6 +14,7 @@ export function FontPicker({ value, onChange, label = 'Font', compact = false }:
   const btnRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const id = useId();
+  useOrigin(listRef, btnRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +74,7 @@ export function FontPicker({ value, onChange, label = 'Font', compact = false }:
         <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <ul ref={listRef} id={`${id}-list`} role="listbox" className="font-list" aria-label={label} aria-activedescendant={`${id}-${active}`} tabIndex={-1} onKeyDown={onKey}>
+        <ul ref={listRef} id={`${id}-list`} role="listbox" className="font-list mo-pop" aria-label={label} aria-activedescendant={`${id}-${active}`} tabIndex={-1} onKeyDown={onKey}>
           {FONT_FAMILIES.map((f, i) => (
             <li
               key={f.id}

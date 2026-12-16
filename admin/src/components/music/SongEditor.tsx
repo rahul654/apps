@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CatalogError, parseSong } from '../../lib/catalog';
 import { defaultClip, setSegments, type SegmentInput } from '../../lib/edit';
 import { formatTime, parseTime } from '../../lib/format';
+import { HoldButton } from '../../lib/motion/motion';
 import type { Song, SongSource } from '../../types';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
@@ -214,15 +215,15 @@ export function SongEditor({ song, initialError, onApply, onClose }: { song: Son
                 <button type="button" className="btn small icon" disabled={i === rows.length - 1} onClick={() => moveRow(i, 1)} aria-label={`Move clip ${i + 1} down`}>
                   <Icon name="down" />
                 </button>
-                <button
-                  type="button"
+                <HoldButton
                   className="btn small icon danger-ghost"
                   disabled={rows.length <= 1}
-                  onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                  hint="Hold to delete"
+                  onConfirm={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                   aria-label={`Delete clip ${i + 1}`}
                 >
                   <Icon name="trash" />
-                </button>
+                </HoldButton>
               </span>
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { FiArrowUpRight, FiGithub } from 'react-icons/fi';
+import { FiGithub } from 'react-icons/fi';
 import { hueFor, initials } from '../../lib/labels';
 import type { Project } from '../../types';
 
@@ -51,7 +51,7 @@ export default function ProjectCard({ project, headingLevel = 3 }: { project: Pr
           <div className="project-links">
             {demoLink && (
               <a className="button button-small button-primary" href={demoLink} target="_blank" rel="noopener noreferrer">
-                Live <FiArrowUpRight aria-hidden="true" />
+                Live site
               </a>
             )}
             {githubLink && (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PdfDocument } from '../../lib/pdf';
+import ResumeSkeleton from './ResumeSkeleton';
 
 /** Widest the pages are drawn, in CSS pixels. */
 export const MAX_PAGE_WIDTH = 900;
@@ -102,8 +103,9 @@ export default function ResumeViewer({ data, onError }: Props) {
 
   return (
     <div className="resume-viewer">
-      {!drawn && <div className="resume-loading" role="status" aria-label="Loading the resume" />}
-      <div className="resume-pages" ref={pagesRef} />
+      {!drawn && <ResumeSkeleton />}
+      {/* The sweep waits (CSS, while empty) for the first page to arrive. */}
+      <div className="resume-pages mo-reveal" ref={pagesRef} />
     </div>
   );
 }

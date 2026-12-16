@@ -89,7 +89,7 @@ export function BoardCard({ board, thumb, now, actions }: { board: BoardMeta; th
             },
             { label: 'Duplicate', onSelect: () => actions.duplicate(board.id) },
             { label: 'Download .excalidraw', onSelect: () => actions.download(board.id) },
-            { label: 'Delete', onSelect: () => actions.remove(board.id), danger: true },
+            { label: 'Delete', onSelect: () => actions.remove(board.id), danger: true, holdMs: 900, hint: 'Hold to delete' },
           ]}
         >
           <IconMore />

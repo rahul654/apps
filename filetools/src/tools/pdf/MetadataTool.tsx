@@ -3,6 +3,7 @@ import { DownloadButton, ToolHeader } from '../../components/common';
 import { errorMessage, Loading, Notice } from '../../components/Feedback';
 import { pdfBlob, type OutputFile } from '../../lib/download';
 import { baseName } from '../../lib/format';
+import { ProgressButton } from '../../lib/motion/motion';
 import { readMetadata, stripMetadata, writeMetadata, type MetadataEdit, type PdfMetadata } from '../../lib/pdf/ops';
 import { PdfFileBar, PdfPickerView, usePdfPicker } from './shared';
 
@@ -24,7 +25,7 @@ export default function MetadataTool() {
   const [edit, setEdit] = useState<MetadataEdit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [out, setOut] = useState<{ file: OutputFile; note: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'strip' | null>(null);
 
   useEffect(() => {
     setMeta(null);
@@ -49,7 +50,7 @@ export default function MetadataTool() {
   }
 
   const run = async (kind: 'save' | 'strip') => {
-    setBusy(true);
+    setBusy(kind);
     setError(null);
     setOut(null);
     try {
@@ -64,7 +65,7 @@ export default function MetadataTool() {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -93,8 +94,8 @@ export default function MetadataTool() {
               ))}
             </div>
             <div className="row">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => run('save')}>Save changes</button>
-              <button type="button" className="btn danger" disabled={busy} onClick={() => run('strip')}>Strip all metadata</button>
+              <ProgressButton className="btn primary" busy={busy === 'save'} busyLabel="Saving" disabled={busy !== null} onClick={() => run('save')}>Save changes</ProgressButton>
+              <ProgressButton className="btn danger" busy={busy === 'strip'} busyLabel="Removing metadata" disabled={busy !== null} onClick={() => run('strip')}>Strip all metadata</ProgressButton>
             </div>
             <p className="tiny muted">
               Only document-level metadata is changed. Metadata embedded inside images on the pages (e.g. photo EXIF), comments, form data and hidden layers are not touched.

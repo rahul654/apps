@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadBlob, zipBlobs, type OutputFile } from '../lib/download';
 import { formatBytes } from '../lib/format';
+import { ProgressButton, useGlide } from '../lib/motion/motion';
 import { errorMessage } from './Feedback';
 
 export function ToolHeader({ emoji, title, children, back = true }: { emoji: string; title: string; children?: ReactNode; back?: boolean }) {
@@ -56,10 +57,10 @@ export function DownloadButton({
   };
   return (
     <span className="stack-sm" style={{ display: 'inline-flex' }}>
-      <button type="button" className={`btn${primary ? ' primary' : ''}${small ? ' small' : ''}`} onClick={click} disabled={busy}>
+      <ProgressButton className={`btn${primary ? ' primary' : ''}${small ? ' small' : ''}`} onClick={click} busy={busy} busyLabel="Creating the ZIP">
         <span aria-hidden="true">⬇</span>
-        {busy ? 'Zipping…' : label ?? (single ? `Download (${formatBytes(total)})` : `Download all as ZIP (${files.length} files, ${formatBytes(total)})`)}
-      </button>
+        {label ?? (single ? `Download (${formatBytes(total)})` : `Download all as ZIP (${files.length} files, ${formatBytes(total)})`)}
+      </ProgressButton>
       {err && <span className="danger-text small">{err}</span>}
     </span>
   );
@@ -130,12 +131,47 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 
 export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; disabled?: boolean }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <SegmentedRow label={label} active={value}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" aria-pressed={o.value === value} disabled={o.disabled} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
+    </SegmentedRow>
+  );
+}
+
+/** A `.segmented` group of `aria-pressed` buttons whose highlight glides to the pressed one. `active` = the current value. */
+export function SegmentedRow({ label, active, children }: { label: string; active: unknown; children: ReactNode }) {
+  const { rowRef, pillRef } = useGlide<HTMLDivElement>(active);
+  return (
+    <div className="segmented mo-glide" role="group" aria-label={label} ref={rowRef}>
+      <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
+      {children}
     </div>
+  );
+}
+
+/** A `.tabs` tab list whose underline glides to the selected tab. `active` = the selected tab's value. */
+export function TabRow({ label, active, children }: { label?: string; active: unknown; children: ReactNode }) {
+  const { rowRef, pillRef } = useGlide<HTMLDivElement>(active);
+  return (
+    <div className="tabs mo-glide" role="tablist" aria-label={label} ref={rowRef}>
+      <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
+      {children}
+    </div>
+  );
+}
+
+/** An on/off option shown as a switch (a checkbox with role="switch"). */
+export function Toggle({ checked, onChange, disabled, small, style, children }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; small?: boolean; style?: CSSProperties; children: ReactNode }) {
+  return (
+    <label className={`check${small ? ' small' : ''}`} style={style}>
+      <span className="mo-switch">
+        <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+        <span className="mo-switch-knob" aria-hidden="true" />
+      </span>
+      {children}
+    </label>
   );
 }

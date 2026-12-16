@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Segmented } from '../../components/common';
 import { errorMessage } from '../../components/Feedback';
 import { formatBytes } from '../../lib/format';
+import { useOrigin } from '../../lib/motion/motion';
 import { clearCached, listCached, type CachedLang } from '../../lib/ocr/cache';
 import { BUNDLED_FAST, OCR_LANGUAGES, languageByCode, type OcrModel } from '../../lib/ocr/langs';
 
@@ -20,6 +21,9 @@ export function LangPicker({ codes, model, onChange, disabled, refreshKey }: Pro
   const [filter, setFilter] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useOrigin(cardRef, btnRef, open);
 
   const refresh = () =>
     listCached()
@@ -57,13 +61,13 @@ export function LangPicker({ codes, model, onChange, disabled, refreshKey }: Pro
               )}
             </span>
           ))}
-          <button type="button" className="btn small" aria-expanded={open} onClick={() => setOpen((o) => !o)} disabled={disabled}>
+          <button ref={btnRef} type="button" className="btn small" aria-expanded={open} onClick={() => setOpen((o) => !o)} disabled={disabled}>
             {open ? 'Done' : '+ Languages'}
           </button>
         </div>
       </div>
       {open && (
-        <div className="card lang-list-card">
+        <div ref={cardRef} className="card lang-list-card mo-pop">
           <input className="input" placeholder="Filter languages…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter languages" />
           <ul className="lang-list" aria-label="OCR languages">
             {list.map((l) => {

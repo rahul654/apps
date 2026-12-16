@@ -157,12 +157,12 @@ export function buildSnapshot(content: Content, buildDate: string): string {
   const title = firstTitle(content);
   const location = clean(content.aboutCard.location);
   const out: string[] = ['<div class="seo-snapshot">', '<header class="seo-hero">'];
-  const eyebrow = [title, location].filter(Boolean).join(' · ');
+  const eyebrow = [title, location].filter(Boolean).join(', ');
   if (eyebrow) out.push(`<p class="seo-eyebrow">${e(eyebrow)}</p>`);
   out.push(`<h1>${e(name)}</h1>`);
   if (clean(content.headline)) out.push(`<p class="seo-lead">${e(clean(content.headline))}</p>`);
   const titles = content.titles.map(clean).filter(Boolean);
-  if (titles.length > 1) out.push(`<p class="seo-titles">${titles.map(e).join(' · ')}</p>`);
+  if (titles.length > 1) out.push(`<p class="seo-titles">${titles.map(e).join(', ')}</p>`);
   if (content.highlights.length > 0) {
     out.push('<ul class="seo-highlights">');
     for (const h of content.highlights) out.push(`<li><strong>${e(h.value)}</strong> ${e(h.label)}</li>`);
@@ -180,7 +180,7 @@ export function buildSnapshot(content: Content, buildDate: string): string {
   if (content.experience.length > 0) {
     out.push('<section><h2>Experience</h2>');
     for (const x of content.experience) {
-      out.push('<article>', `<h3>${e(clean(x.role))} · ${e(clean(x.company))}</h3>`);
+      out.push('<article>', `<h3>${e(clean(x.role))} at ${e(clean(x.company))}</h3>`);
       const meta = experienceMeta(x);
       if (meta) out.push(`<p class="seo-meta">${e(meta)}</p>`);
       if (clean(x.summary)) out.push(`<p>${e(clean(x.summary))}</p>`);
@@ -206,7 +206,7 @@ export function buildSnapshot(content: Content, buildDate: string): string {
       out.push('<article>', `<h3>${e(clean(p.title))}</h3>`);
       if (clean(p.description)) out.push(`<p>${e(clean(p.description))}</p>`);
       const links = [p.demoLink ? link(p.demoLink, 'Live') : '', p.githubLink ? link(p.githubLink, 'Source') : ''].filter(Boolean);
-      if (links.length > 0) out.push(`<p>${links.join(' · ')}</p>`);
+      if (links.length > 0) out.push(`<p>${links.join(', ')}</p>`);
       out.push('</article>');
     }
     out.push('</section>');

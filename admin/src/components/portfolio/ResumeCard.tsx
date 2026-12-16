@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { formatDateTime } from '../../lib/format';
 import { base64ToBytes, bytesToBase64, checkResumeBytes, checkResumeFile, formatBytes, readBytes, resumeUploadName, type ResumeInfo } from '../../lib/resume';
 import { deleteResume, fetchResume, fetchResumeInfo, resumeErrorText, uploadResume } from '../../store/resume';
-import { ConfirmDialog } from '../ConfirmDialog';
+import { HoldButton, ProgressButton } from '../../lib/motion/motion';
 import { Icon } from '../Icon';
 
 export const RESUME_PAGE_URL = 'https://rahul654.github.io/apps/portfolio/#/resume';
@@ -19,7 +19,6 @@ export function ResumeCard() {
   const [info, setInfo] = useState<Info>({ status: 'loading' });
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrl = useRef<string | null>(null);
@@ -109,7 +108,6 @@ export function ResumeCard() {
   };
 
   const remove = async () => {
-    setConfirmDelete(false);
     setMessage(null);
     setBusy({ kind: 'deleting' });
     try {
@@ -152,8 +150,8 @@ export function ResumeCard() {
           {info.status === 'loading' ? (
             <>
               <span className="sr-only">Checking the resume…</span>
-              <span className="skeleton line" />
-              <span className="skeleton line short" />
+              <span className="mo-skel line" aria-hidden="true" />
+              <span className="mo-skel line short" aria-hidden="true" />
             </>
           ) : info.status === 'error' ? (
             <>
@@ -207,10 +205,17 @@ export function ResumeCard() {
             Try again
           </button>
         )}
-        <button type="button" className={`btn${resume ? '' : ' primary'}`} onClick={() => fileRef.current?.click()} disabled={working || info.status === 'loading'}>
+        <ProgressButton
+          className={`btn${resume ? '' : ' primary'}`}
+          busy={busy?.kind === 'reading' || busy?.kind === 'uploading'}
+          progress={null}
+          busyLabel="Uploading"
+          onClick={() => fileRef.current?.click()}
+          disabled={working || info.status === 'loading'}
+        >
           <Icon name="upload" />
           {resume ? 'Replace' : 'Upload PDF'}
-        </button>
+        </ProgressButton>
         {resume && (
           <>
             <button type="button" className="btn" onClick={() => void preview()} disabled={working}>
@@ -221,10 +226,10 @@ export function ResumeCard() {
               <Icon name="external" />
               View on site
             </a>
-            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)} disabled={working}>
+            <HoldButton className="btn danger" holdMs={1500} hint="Hold to delete" onConfirm={() => void remove()} disabled={working}>
               <Icon name="trash" />
               Delete
-            </button>
+            </HoldButton>
           </>
         )}
       </div>
@@ -238,16 +243,6 @@ export function ResumeCard() {
         aria-hidden="true"
         onChange={(e) => void onPick(e)}
       />
-      {confirmDelete && resume && (
-        <ConfirmDialog
-          title="Delete the resume?"
-          body={`${resume.name} is removed from the portfolio at once. A copy stays in the backups.`}
-          confirmLabel="Delete"
-          danger
-          onConfirm={remove}
-          onClose={() => setConfirmDelete(false)}
-        />
-      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 /*
  * Portfolio styles. Dark by default (follows prefers-color-scheme, light is first-class too).
  * Type: Bricolage Grotesque (display, optical sizes), Inter (body), JetBrains Mono (labels), all self-hosted.
- * One accent (emerald), calm surfaces, a soft glow + fine grid behind the page.
+ * One accent (emerald), plain surfaces.
  */
 
 :root {
@@ -9,9 +9,9 @@
   --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --bg: #fafaf7;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f3f3ee;
+  --surface-2: #f4f5f7;
   --line: rgba(17, 19, 24, 0.09);
   --line-strong: rgba(17, 19, 24, 0.17);
   --text: #111318;
@@ -21,8 +21,6 @@
   --accent-strong: #065f46;
   --accent-soft: rgba(4, 120, 87, 0.08);
   --on-accent: #ffffff;
-  --glow-1: rgba(16, 185, 129, 0.13);
-  --glow-2: rgba(56, 189, 248, 0.1);
   --grid: rgba(17, 19, 24, 0.045);
   --header-bg: rgba(250, 250, 247, 0.78);
   --shadow: 0 1px 2px rgba(17, 19, 24, 0.04), 0 10px 30px -12px rgba(17, 19, 24, 0.12);
@@ -54,8 +52,6 @@
     --accent-strong: #a7f3d0;
     --accent-soft: rgba(110, 231, 183, 0.09);
     --on-accent: #04261a;
-    --glow-1: rgba(16, 185, 129, 0.16);
-    --glow-2: rgba(56, 189, 248, 0.08);
     --grid: rgba(255, 255, 255, 0.035);
     --header-bg: rgba(10, 11, 14, 0.72);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
@@ -63,6 +59,22 @@
     --ring: 0 0 0 3px rgba(110, 231, 183, 0.4);
     --paper: #f4f4f1;
     color-scheme: dark;
+  }
+}
+
+/* ---------- motion kit (src/lib/motion): its colours come from the tokens above ---------- */
+
+:root {
+  --mo-accent: var(--accent);
+  --mo-track: var(--line-strong);
+  --mo-pill: var(--surface-2);
+  --mo-skel: var(--line);
+  --mo-skel-shine: rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mo-skel-shine: rgba(255, 255, 255, 0.06);
   }
 }
 
@@ -91,22 +103,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-}
-
-/* The backdrop: a soft glow at the top and a fine grid that fades out. Fixed, behind everything, no pointer events. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(900px 520px at 12% -8%, var(--glow-1), transparent 62%),
-    radial-gradient(760px 480px at 92% 2%, var(--glow-2), transparent 60%),
-    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 56px 56px,
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 56px 56px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 420px, transparent 900px);
-  mask-image: linear-gradient(to bottom, #000 0, #000 420px, transparent 900px);
 }
 
 img,
@@ -214,14 +210,6 @@ main:focus {
   flex: 1;
 }
 
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
 
 /* ---------- buttons ---------- */
 
@@ -285,6 +273,29 @@ main:focus {
 
 .button:active {
   transform: translateY(1px);
+}
+
+.button [data-mo-label] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Magnetic hero buttons (motion kit #3): keep the colour transitions next to the kit's transform ones. */
+.button.mo-magnetic {
+  transition:
+    background-color 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    color 0.18s var(--ease),
+    transform 300ms var(--mo-ease-spring);
+}
+
+.button.mo-magnetic[data-mo-active] {
+  transition:
+    background-color 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    color 0.18s var(--ease),
+    transform 90ms linear;
 }
 
 .button.is-disabled {
@@ -437,6 +448,10 @@ main:focus {
   background: var(--surface-2);
 }
 
+.nav-menu.mo-glide .nav-link[aria-current='page'] {
+  background: transparent;
+}
+
 .nav-link[aria-current='page']::after {
   content: '';
   position: absolute;
@@ -490,6 +505,11 @@ main:focus {
 
   .nav-menu.is-open {
     display: flex;
+  }
+
+  /* The menu closes on every page change, so the pill only needs to sit on the current link. */
+  .nav-menu .mo-glide-pill {
+    transition: none;
   }
 
   .nav-links {
@@ -563,10 +583,7 @@ main:focus {
     padding: 28px;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--surface) 82%, transparent);
-    box-shadow: var(--shadow);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    background: var(--surface);
   }
 }
 
@@ -576,7 +593,7 @@ main:focus {
   margin-bottom: 10px;
   border-radius: 24px;
   border: 1px solid var(--line);
-  background: linear-gradient(160deg, var(--accent-soft), var(--surface-2));
+  background: var(--surface-2);
   object-fit: cover;
 }
 
@@ -611,71 +628,14 @@ main:focus {
   color: var(--text-3);
 }
 
-.hero-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 7px 14px 7px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  font-family: var(--font-mono);
-  font-size: 13px;
+.hero-role {
+  font-size: clamp(1.05rem, 1.6vw, 1.2rem);
+  font-weight: 600;
   color: var(--text-2);
 }
 
-.status-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex-shrink: 0;
-}
-
-.status-dot::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1px solid var(--accent);
-  opacity: 0;
-  animation: pulse 2.6s var(--ease) infinite;
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.7;
-  }
-  80%,
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
-}
-
-.rotating-stack {
-  display: inline-grid;
-}
-
-.rotating-item {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transform: translateY(6px);
-  transition:
-    opacity 0.45s var(--ease),
-    transform 0.45s var(--ease);
-}
-
-.rotating-item.is-current {
-  opacity: 1;
-  transform: none;
-}
-
 .hero-name {
-  margin-top: 28px;
+  margin-top: 0;
   font-family: var(--font-display);
   font-size: clamp(3.4rem, 15vw, 7.4rem);
   font-weight: 700;
@@ -724,50 +684,28 @@ main:focus {
 }
 
 .highlights {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 1px;
-  margin-top: clamp(48px, 7vw, 80px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--line);
-  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  margin-top: clamp(36px, 5vw, 56px);
+  padding: 0;
+  list-style: none;
 }
 
-@media (max-width: 560px) {
-  .highlights {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .highlight {
-    padding: 18px 16px 20px;
-  }
-
-  .highlight-label {
-    font-size: 13.5px;
-  }
-}
 
 .highlight {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
   gap: 6px;
-  padding: 24px 24px 26px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  font-size: 15px;
 }
 
 .highlight-value {
-  font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
   font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  font-variation-settings: 'opsz' 72;
+  color: var(--text);
 }
 
 .highlight-label {
-  font-size: 14.5px;
-  line-height: 1.45;
   color: var(--text-2);
 }
 
@@ -809,9 +747,7 @@ main:focus {
   margin: 0 0 16px;
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .subhead ~ .subhead {
@@ -895,7 +831,6 @@ main:focus {
 
 .job-meta {
   margin-top: 6px;
-  font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-3);
@@ -1020,20 +955,8 @@ main:focus {
   place-items: center;
   width: 100%;
   height: 100%;
-  background:
-    radial-gradient(120% 90% at 0% 0%, hsl(var(--h) 75% 55% / 0.55), transparent 58%),
-    radial-gradient(110% 90% at 100% 100%, hsl(calc(var(--h) + 70) 80% 55% / 0.45), transparent 55%),
-    var(--surface-2);
+  background: var(--surface-2);
   overflow: hidden;
-}
-
-.project-placeholder::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px;
 }
 
 .project-placeholder span {
@@ -1084,15 +1007,7 @@ main:focus {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 32px 56px;
-  padding: clamp(28px, 5vw, 56px);
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius-lg) + 4px);
-  background:
-    radial-gradient(600px 300px at 0% 0%, var(--glow-1), transparent 70%),
-    radial-gradient(500px 300px at 100% 100%, var(--glow-2), transparent 70%),
-    var(--surface);
-  box-shadow: var(--shadow);
-  overflow: hidden;
+  padding: 0;
 }
 
 .apps-showcase-lead {
@@ -1267,7 +1182,7 @@ main:focus {
   width: 72px;
   height: 72px;
   border-radius: 20px;
-  background: linear-gradient(160deg, var(--accent-soft), var(--surface-2));
+  background: var(--surface-2);
   border: 1px solid var(--line);
   object-fit: cover;
 }
@@ -1313,9 +1228,7 @@ main:focus {
   margin-bottom: 10px;
   font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .chips {
@@ -1334,10 +1247,8 @@ main:focus {
 }
 
 .about-quote {
-  padding: 16px 18px;
-  border-left: 3px solid var(--accent);
-  border-radius: 4px var(--radius-sm) var(--radius-sm) 4px;
-  background: var(--accent-soft);
+  padding: 0;
+  color: var(--text-2);
 }
 
 .about-quote blockquote {
@@ -1482,19 +1393,19 @@ main:focus {
 }
 
 .resume-loading {
-  width: 44px;
-  height: 44px;
-  margin: 72px auto;
-  border-radius: 50%;
-  border: 3px solid var(--line-strong);
-  border-top-color: var(--accent);
-  animation: spin 0.9s linear infinite;
+  display: flex;
+  justify-content: center;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.resume-skel-page {
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 210 / 297;
+}
+
+/* The pages sweep in over the skeleton once the first one is drawn (motion kit #5). */
+.resume-pages.mo-reveal:empty {
+  animation-play-state: paused;
 }
 
 .resume-message {
@@ -1530,8 +1441,7 @@ main:focus {
 }
 
 .footer-copy {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .footer-socials .icon-button {

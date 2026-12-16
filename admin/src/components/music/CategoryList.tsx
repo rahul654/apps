@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useGlide } from '../../lib/motion/motion';
 import type { Category } from '../../types';
 import { Icon } from '../Icon';
 
@@ -15,6 +16,8 @@ export function CategoryList({
   onAdd: (title: string) => boolean;
 }) {
   const [title, setTitle] = useState('');
+  // Re-measure when the selection or a label (width on phones) changes.
+  const { rowRef, pillRef } = useGlide<HTMLUListElement>(`${selectedId}|${categories.map((c) => `${c.title}:${c.songs.length}`).join('|')}`);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (onAdd(title)) setTitle('');
@@ -25,7 +28,10 @@ export function CategoryList({
       {categories.length === 0 ? (
         <p className="small muted">None yet.</p>
       ) : (
-        <ul className="cat-list">
+        <ul className="cat-list mo-glide" ref={rowRef}>
+          <li className="glide-slot" aria-hidden="true">
+            <span className="mo-glide-pill" ref={pillRef} />
+          </li>
           {categories.map((c) => (
             <li key={c.id}>
               <button

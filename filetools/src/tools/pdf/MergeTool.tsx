@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { DownloadButton, Segmented, ToolHeader, useObjectUrl } from '../../components/common';
 import { DropZone } from '../../components/DropZone';
-import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
+import { errorMessage, Notice } from '../../components/Feedback';
+import { ProgressButton } from '../../lib/motion/motion';
 import { SortableList } from '../../components/SortableList';
 import { uid } from '../../lib/array';
 import { pdfBlob, type OutputFile } from '../../lib/download';
@@ -124,13 +125,12 @@ export default function MergeTool() {
               </div>
             )}
             <p className="tiny muted">Pages are copied as-is. Form fields, bookmarks and the original documents’ metadata aren’t carried over into the merged file.</p>
-            {busy !== null && <ProgressBar value={busy} label="Merging" />}
             {error && <Notice kind="error">{error}</Notice>}
             {bad.length > 0 && <Notice kind="warn">Remove the files with errors before merging.</Notice>}
             <div className="row">
-              <button type="button" className="btn primary" disabled={busy !== null || items.length === 0 || bad.length > 0} onClick={merge}>
-                {busy !== null ? 'Merging…' : 'Merge into one PDF'}
-              </button>
+              <ProgressButton className="btn primary" busy={busy !== null} progress={busy} busyLabel="Merging" disabled={items.length === 0 || bad.length > 0} onClick={merge}>
+                Merge into one PDF
+              </ProgressButton>
               {output && <DownloadButton files={[output]} label={`Download merged.pdf (${formatBytes(output.blob.size)})`} />}
             </div>
           </div>

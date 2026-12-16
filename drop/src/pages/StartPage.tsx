@@ -3,6 +3,7 @@ import { CopyButton } from '../components/CopyButton';
 import { FailureCard } from '../components/FailureCard';
 import { QrCode } from '../components/QrCode';
 import { Scanner } from '../components/Scanner';
+import { ProgressButton } from '../lib/motion/motion';
 import { getSession, startHost, submitAnswer, useSession } from '../store/session';
 
 /**
@@ -70,7 +71,9 @@ export function StartPage() {
               }}
             >
               <input className="input grow mono" placeholder="…or paste the reply code" value={pasted} onChange={(e) => setPasted(e.target.value)} disabled={!waiting} aria-label="Reply code" />
-              <button type="submit" className="btn primary" disabled={!waiting || !pasted.trim()}>Connect</button>
+              <ProgressButton type="submit" className="btn primary" busy={ours && s.phase === 'connecting'} busyLabel="Connecting" disabled={!waiting || !pasted.trim()}>
+                Connect
+              </ProgressButton>
             </form>
             {ours && s.error && s.phase === 'waiting' && <p className="error-text small" role="alert">{s.error}</p>}
             {ours && s.phase === 'connecting' && <p className="status small" role="status"><span className="spinner" aria-hidden="true" /> Connecting…</p>}

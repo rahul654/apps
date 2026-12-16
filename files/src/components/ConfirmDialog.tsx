@@ -1,12 +1,17 @@
 import { useState, type ReactNode } from 'react';
+import { HoldButton } from '../lib/motion/motion';
 import { Modal } from './Modal';
 
-/** "Are you sure?" with a busy state while the action runs. The action's errors stay with the caller. */
+/**
+ * "Are you sure?" with a busy state while the action runs. The action's errors stay with the caller.
+ * A `danger` action must be held (HoldButton); a quick click only shows `holdHint`.
+ */
 export function ConfirmDialog({
   title,
   body,
   confirmLabel,
   danger,
+  holdHint = 'Hold to confirm',
   onConfirm,
   onClose,
 }: {
@@ -14,6 +19,7 @@ export function ConfirmDialog({
   body: ReactNode;
   confirmLabel: string;
   danger?: boolean;
+  holdHint?: string;
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -35,9 +41,15 @@ export function ConfirmDialog({
           <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className={`btn ${danger ? 'danger' : 'primary'}`} onClick={run} disabled={busy}>
-            {busy ? 'Working…' : confirmLabel}
-          </button>
+          {danger ? (
+            <HoldButton className="btn danger" onConfirm={() => void run()} holdMs={900} hint={holdHint} title={holdHint} disabled={busy}>
+              {busy ? 'Working…' : confirmLabel}
+            </HoldButton>
+          ) : (
+            <button type="button" className="btn primary" onClick={run} disabled={busy}>
+              {busy ? 'Working…' : confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </Modal>

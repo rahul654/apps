@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Icon } from './components/Icon';
 import { SCRIPT_URL } from './lib/env';
+import { useGlide } from './lib/motion/motion';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MusicPage } from './pages/MusicPage';
@@ -25,6 +26,8 @@ function Header() {
   const dirty = musicDirty || portfolioDirty;
   const unsaved = [musicDirty && 'the songs', portfolioDirty && 'the portfolio'].filter(Boolean).join(' and ');
   const [confirm, setConfirm] = useState(false);
+  const { pathname } = useLocation();
+  const { rowRef, pillRef } = useGlide<HTMLElement>(`${pathname}|${session ? 1 : 0}`);
   const doLogout = () => {
     resetMusic();
     resetPortfolio();
@@ -39,7 +42,8 @@ function Header() {
         Admin
       </Link>
       {session && (
-        <nav className="topnav" aria-label="Tools">
+        <nav className="topnav mo-glide" aria-label="Tools" ref={rowRef}>
+          <span className="mo-glide-pill" ref={pillRef} aria-hidden="true" />
           {TOOLS.map((t) => (
             <NavLink key={t.path} to={t.path} className={({ isActive }) => `navpill${isActive ? ' active' : ''}`}>
               <Icon name={t.icon} />

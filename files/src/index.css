@@ -23,6 +23,13 @@
   --radius: 12px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  /* Motion kit (lib/motion/motion.css) colours, from this app's tokens. */
+  --mo-accent: var(--accent);
+  --mo-danger: var(--danger);
+  --mo-track: var(--surface-2);
+  --mo-pill: var(--accent-soft);
+  --mo-skel: var(--surface-2);
+  --mo-skel-shine: rgb(255 255 255 / 0.6);
   color-scheme: light;
   font-family: var(--font);
   font-size: 16px;
@@ -53,6 +60,12 @@
     --danger-hover: #ff8f8f;
     --danger-soft: #2e1517;
     --shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+    --mo-accent: var(--accent);
+    --mo-danger: var(--danger);
+    --mo-track: var(--surface-2);
+    --mo-pill: var(--accent-soft);
+    --mo-skel: var(--surface-2);
+    --mo-skel-shine: rgb(255 255 255 / 0.06);
     color-scheme: dark;
   }
 }
@@ -115,6 +128,10 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .btn.danger:hover:not(:disabled) { background: var(--danger-hover); }
 .btn.danger-ghost { background: transparent; border-color: transparent; color: var(--danger); }
 .btn.danger-ghost:hover { background: var(--danger-soft); }
+/* Hold to confirm on a solid danger button: the fill darkens it (danger on danger wouldn't show). */
+.btn.danger.mo-hold { --mo-hold-fill: #000; }
+/* Button to progress: while busy the button is the bar, not a dimmed primary button. */
+.btn.mo-pbtn[data-busy] { background: var(--mo-track); border-color: transparent; opacity: 1; }
 .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font-size: 1.15rem; cursor: pointer; flex: none; }
 .icon-btn:hover:not(:disabled) { background: var(--surface-2); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
@@ -136,6 +153,9 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .chip-count { font-size: 0.75rem; color: var(--muted); }
 .chip.active .chip-count { color: inherit; }
+/* Tab pill glide: the pill (with the accent outline) slides behind the chips; the active chip lets it show through. */
+.filters.mo-glide .chip.active { background: transparent; border-color: transparent; }
+.filters .mo-glide-pill { box-shadow: inset 0 0 0 1px var(--accent); }
 .select-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .select-all input { width: 18px; height: 18px; accent-color: var(--accent); }
 
@@ -158,9 +178,11 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .card-check { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: rgb(255 255 255 / 0.85); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); }
 .card-check input { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent); }
 @media (prefers-color-scheme: dark) { .card-check { background: rgb(21 26 34 / 0.85); } }
-.skeleton { aspect-ratio: 0.8; background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .bar > span { transition: none; } }
+/* Skeleton handoff: the reveal mask would clip a selected card's ring at the grid edges, so widen its box. */
+.skel-visual { aspect-ratio: 1; border-radius: 0; }
+.skel-line { display: block; height: 0.8rem; margin: 3px 0; }
+.skel-line.short { width: 55%; }
+@media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 48px 16px; }
 .empty p { margin: 0; }

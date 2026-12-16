@@ -1,4 +1,4 @@
-import { FiArrowRight, FiArrowUpRight, FiFileText, FiMail, FiMapPin } from 'react-icons/fi';
+import { FiFileText, FiMail, FiMapPin } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import avatar from '../../assets/avatar.webp';
 import { APPS_URL } from '../../lib/apps';
@@ -6,10 +6,10 @@ import { useContent } from '../../store/content';
 import { useResumeInfo } from '../../store/resume';
 import AppsShowcase from '../AppsShowcase';
 import Experience from '../Experience';
+import { MagneticAnchor, MagneticLink } from '../Magnetic';
 import ProjectCard from '../Projects/ProjectCard';
 import Section from '../Section';
 import SocialIcons from '../SocialIcons';
-import RotatingText from './RotatingText';
 
 const FEATURED = 3;
 
@@ -22,7 +22,6 @@ function NowCard() {
   return (
     <aside className="now-card" aria-label="Currently">
       <img className="now-avatar" src={avatar} alt="" width={88} height={88} />
-      <p className="eyebrow">Currently</p>
       {job && (
         <p className="now-role">
           {job.role} <span>at {job.company}</span>
@@ -41,7 +40,7 @@ function NowCard() {
 function MoreLink({ to, children }: { to: string; children: string }) {
   return (
     <Link to={to} className="more-link">
-      {children} <FiArrowRight aria-hidden="true" />
+      {children}
     </Link>
   );
 }
@@ -52,21 +51,16 @@ export default function Home() {
   const hasResume = resumeInfo.status === 'ready' && resumeInfo.resume !== null;
   const about = home2.detailsAboutMe.filter((p) => p.trim() !== '');
   const featured = projects.slice(0, FEATURED);
-  let n = 0;
-  const num = () => String(++n).padStart(2, '0');
 
   return (
     <div className="home">
       <section className="hero" aria-labelledby="hero-title">
         <div className="container hero-grid">
           <div className="hero-main">
-            <p className="hero-status">
-              <span className="status-dot" aria-hidden="true" />
-              <RotatingText items={titles} />
-            </p>
             <h1 id="hero-title" className="hero-name">
               {aboutCard.fullname.trim() || aboutCard.name}
             </h1>
+            {titles[0]?.trim() && <p className="hero-role">{titles[0]}</p>}
             {headline.trim() && <p className="hero-headline">{headline}</p>}
             {aboutCard.location.trim() && (
               <p className="hero-location">
@@ -74,17 +68,17 @@ export default function Home() {
               </p>
             )}
             <div className="hero-actions">
-              <Link to="/project" className="button button-primary button-large">
-                View work <FiArrowRight aria-hidden="true" />
-              </Link>
+              <MagneticLink to="/project" className="button button-primary button-large">
+                View work
+              </MagneticLink>
               {hasResume && (
-                <Link to="/resume" className="button button-ghost button-large">
+                <MagneticLink to="/resume" className="button button-ghost button-large">
                   <FiFileText aria-hidden="true" /> Resume
-                </Link>
+                </MagneticLink>
               )}
-              <a href={APPS_URL} className="button button-ghost button-large">
-                Apps <FiArrowUpRight aria-hidden="true" />
-              </a>
+              <MagneticAnchor href={APPS_URL} className="button button-ghost button-large">
+                Apps
+              </MagneticAnchor>
             </div>
             <SocialIcons links={footer.footerSocialDetails} className="hero-socials" />
           </div>
@@ -103,7 +97,7 @@ export default function Home() {
       </section>
 
       {about.length > 0 && (
-        <Section id="home-about" eyebrow={`${num()} · About`} title="A little about me" action={<MoreLink to="/about">More about me</MoreLink>}>
+        <Section id="home-about" title="A little about me" action={<MoreLink to="/about">More about me</MoreLink>}>
           <div className="prose prose-split">
             {about.slice(0, 2).map((p, i) => (
               <p key={i} className={i === 0 ? 'lead' : undefined}>
@@ -115,13 +109,13 @@ export default function Home() {
       )}
 
       {experience.length > 0 && (
-        <Section id="home-experience" eyebrow={`${num()} · Experience`} title="Where I work" action={<MoreLink to="/about">Full experience</MoreLink>}>
+        <Section id="home-experience" title="Where I work" action={<MoreLink to="/about">Full experience</MoreLink>}>
           <Experience items={experience.slice(0, 2)} compact />
         </Section>
       )}
 
       {featured.length > 0 && (
-        <Section id="home-work" eyebrow={`${num()} · Work`} title="Selected work" action={<MoreLink to="/project">All work</MoreLink>}>
+        <Section id="home-work" title="Selected work" action={<MoreLink to="/project">All work</MoreLink>}>
           <div className="project-grid">
             {featured.map((project, i) => (
               <ProjectCard key={i} project={project} />
@@ -138,9 +132,8 @@ export default function Home() {
 
       <section className="section contact" aria-labelledby="contact-title">
         <div className="container contact-inner">
-          <p className="eyebrow">{num()} · Contact</p>
           <h2 id="contact-title" className="contact-title">
-            Let’s talk.
+            Get in touch
           </h2>
           <p className="contact-lead">Questions, ideas or feedback on something I’ve built? Reach out here.</p>
           {email && (

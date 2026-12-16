@@ -14,7 +14,9 @@ import {
   type BoolMark,
   type RunMarks,
 } from '../../../lib/text/model';
+import { SegmentedRow } from '../../../components/common';
 import { Notice } from '../../../components/Feedback';
+import { RangeBubble } from '../../../lib/motion/motion';
 import { FontPicker } from './richtext/FontPicker';
 import { HIGHLIGHT_COLORS, TEXT_COLORS } from './richtext/RichTextEditor';
 import type { TextInfo } from './textEngine';
@@ -85,11 +87,11 @@ export function TextBoxPanel({ obj, info, onChange, onEdit }: { obj: TextObj; in
       <span className="field-label">Highlight</span>
       <ColorRow label="Highlight" colors={HIGHLIGHT_COLORS} value={marks.highlight === undefined ? undefined : marks.highlight} onChange={(c) => set({ highlight: c })} allowNone />
       <div className="row">
-        <div className="segmented" role="group" aria-label="Alignment">
+        <SegmentedRow label="Alignment" active={align}>
           {ALIGNS.map((x) => (
             <button key={x.a} type="button" aria-pressed={align === x.a} aria-label={x.label} title={x.label} onClick={() => onChange({ ...obj, paragraphs: setParagraphProps(obj.paragraphs, { align: x.a }) })}>{x.icon}</button>
           ))}
-        </div>
+        </SegmentedRow>
         <label className="field">
           <span className="sr-only">Line spacing</span>
           <select className="input" aria-label="Line spacing" value={lh ?? ''} onChange={(e) => onChange({ ...obj, paragraphs: setParagraphProps(obj.paragraphs, { lineHeight: Number(e.target.value) }) })}>
@@ -100,18 +102,18 @@ export function TextBoxPanel({ obj, info, onChange, onEdit }: { obj: TextObj; in
       </div>
       <label className="field">
         <span>Custom line spacing: {lh ?? 'mixed'}</span>
-        <input type="range" min={0.8} max={3} step={0.05} value={lh ?? 1.15} onChange={(e) => onChange({ ...obj, paragraphs: setParagraphProps(obj.paragraphs, { lineHeight: Number(e.target.value) }) })} />
+        <RangeBubble min={0.8} max={3} step={0.05} value={lh ?? 1.15} format={(v) => `${Number(v.toFixed(2))}×`} onChange={(e) => onChange({ ...obj, paragraphs: setParagraphProps(obj.paragraphs, { lineHeight: Number(e.target.value) }) })} />
       </label>
       <span className="field-label">Box background</span>
       <ColorRow label="Background" colors={BACKGROUNDS} value={obj.background} onChange={(c) => onChange({ ...obj, background: c })} allowNone />
       <div className="grid-2">
         <label className="field">
           <span>Padding: {Math.round(obj.padding)}pt</span>
-          <input type="range" min={0} max={24} value={obj.padding} onChange={(e) => onChange({ ...obj, padding: Number(e.target.value) })} />
+          <RangeBubble min={0} max={24} value={obj.padding} format={(v) => `${Math.round(v)}pt`} onChange={(e) => onChange({ ...obj, padding: Number(e.target.value) })} />
         </label>
         <label className="field">
           <span>Opacity: {Math.round(obj.opacity * 100)}%</span>
-          <input type="range" min={0.1} max={1} step={0.05} value={obj.opacity} onChange={(e) => onChange({ ...obj, opacity: Number(e.target.value) })} />
+          <RangeBubble min={0.1} max={1} step={0.05} value={obj.opacity} format={(v) => `${Math.round(v * 100)}%`} onChange={(e) => onChange({ ...obj, opacity: Number(e.target.value) })} />
         </label>
       </div>
       <label className="field" style={{ width: 120 }}>
@@ -139,11 +141,11 @@ export function TextToolPanel({ style, setStyle }: { style: ToolStyle; setStyle:
         <button type="button" className="btn small icon" aria-pressed={m.bold} aria-label="Bold" onClick={() => setM({ bold: !m.bold })} style={{ fontWeight: 800 }}>B</button>
         <button type="button" className="btn small icon" aria-pressed={m.italic} aria-label="Italic" onClick={() => setM({ italic: !m.italic })} style={{ fontStyle: 'italic' }}>I</button>
         <button type="button" className="btn small icon" aria-pressed={m.underline} aria-label="Underline" onClick={() => setM({ underline: !m.underline })} style={{ textDecoration: 'underline' }}>U</button>
-        <div className="segmented" role="group" aria-label="Alignment">
+        <SegmentedRow label="Alignment" active={style.align}>
           {ALIGNS.map((x) => (
             <button key={x.a} type="button" aria-pressed={style.align === x.a} aria-label={x.label} onClick={() => setStyle({ ...style, align: style.align === x.a ? 'start' : x.a })}>{x.icon}</button>
           ))}
-        </div>
+        </SegmentedRow>
       </div>
       <ColorRow label="Text colour" colors={TEXT_COLORS} value={m.color} onChange={(c) => c && setM({ color: c })} />
       <p className="tiny muted">

@@ -25,8 +25,7 @@ import each other's files); keep the values identical so the apps feel like one 
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
   /* light colours */
   --bg: #f5f6fb;
-  --bg-glow: radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, 0.10), transparent 60%),
-             radial-gradient(900px 500px at 110% 0%, rgba(34, 211, 238, 0.08), transparent 60%);
+  --bg-glow: none;
   --surface: #ffffff;
   --surface-2: #f0f2f8;
   --surface-3: #e7eaf3;
@@ -38,7 +37,7 @@ import each other's files); keep the values identical so the apps feel like one 
   --accent: #6d5dfc;
   --accent-hover: #5a4af0;
   --accent-soft: #ecebff;
-  --accent-grad: linear-gradient(135deg, #6d5dfc 0%, #a855f7 55%, #ec4899 100%);
+  --accent-grad: var(--accent);
   --on-accent: #ffffff;
   --success: #15966b; --success-soft: #e3f6ee;
   --warning: #b86e00; --warning-soft: #fff4e0;
@@ -52,8 +51,7 @@ import each other's files); keep the values identical so the apps feel like one 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0a0c14;
-    --bg-glow: radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, 0.18), transparent 60%),
-               radial-gradient(900px 500px at 110% 0%, rgba(34, 211, 238, 0.10), transparent 60%);
+    --bg-glow: none;
     --surface: #12152199;            /* translucent over the glow */
     --surface-solid: #121521;
     --surface-2: #1a1e2e;
@@ -87,7 +85,7 @@ the plain-HTML home page uses the system stack (no web font request).
 ## Components
 
 - **Top bar:** sticky, 60 px, `background: var(--topbar-bg); backdrop-filter: saturate(180%) blur(14px)`, bottom border.
-  Left: brand = 32 px rounded-square tile with `--accent-grad` + white glyph, then the app name (600, `--fs-lg`).
+  Left: brand = 32 px rounded-square tile in flat `--accent` + white glyph, then the app name (600, `--fs-lg`).
   Right: actions. On ≤ 640 px the nav becomes a horizontally scrollable pill row under the brand.
 - **Tabs / segmented control:** pills (`--r-pill`), inactive `--text-2` on transparent, hover `--surface-2`,
   active `--accent-soft` background + `--accent` text (600), count badge in a small pill.
@@ -122,3 +120,21 @@ the plain-HTML home page uses the system stack (no web font request).
 - Home (`index.html`): hero (gradient brand tile, "Apps" `--fs-3xl` 800, one-line subtitle), then a responsive grid
   of app cards (1 col < 600 px, 2 cols < 960 px, 3 cols above): 48 px icon tile (soft accent bg + emoji), name 600,
   2-line description (clamped), small badge row (e.g. "Public", "Needs password"), whole card is the link.
+
+## Motion
+
+Nine small interactions, shared by every app through the motion kit (`docs/motion-kit/`: README, `motion.css`, `motion.tsx`; each app keeps a copy in `src/lib/motion/`): toggle squash for switches, hold to confirm for deletes, magnetic buttons (portfolio hero only), tab pill glide, skeleton handoff on first loads, button to progress for waits, origin-aware menus, search expand, velocity tilt on slider bubbles. No animation library. `prefers-reduced-motion: reduce` removes movement; magnetic and tilt need a fine pointer.
+
+## Things we don't do
+
+These read as generated design ("AI slop"; list from the reel in `docs/sources/2026-12-17-ai-slop-signs/`). Don't add them to any app, the portfolio or the home page:
+
+- arrows on buttons and links (→ ↗); a link or button says what it does
+- little dots between words ("Jan 2026 · Mumbai"); use a comma or a line break
+- eyebrow labels above headings, numbered sections ("01 · About"), small uppercase mono kickers
+- cream or beige page backgrounds; light mode is white / neutral grey
+- one italic or coloured word in a headline; Instrument Serif and similar display serifs
+- sparkle icons, pulsing "live" dots, pills or badges above the headline
+- blurry glows or gradient blobs behind content, purple-to-pink gradients, grid or dithered backdrops
+- everything in a card, three icon cards in a row, coloured left borders on callouts (colour edges that encode state, e.g. diff added/removed, are fine)
+- big stat strips with unsourced numbers, the words "quiet" and "real" as filler, two-word punchline sentences ("Let's talk."), sections fading in on scroll

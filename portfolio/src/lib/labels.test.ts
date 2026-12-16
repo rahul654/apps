@@ -72,7 +72,7 @@ describe('initials and hueFor', () => {
 
 describe('experienceMeta', () => {
   it('joins only the parts that are set', () => {
-    expect(experienceMeta({ period: '2021 – present', location: 'Mumbai, India' })).toBe('2021 – present · Mumbai, India');
+    expect(experienceMeta({ period: '2021 – present', location: 'Mumbai, India' })).toBe('2021 – present, Mumbai, India');
     expect(experienceMeta({ period: '', location: 'Mumbai, India' })).toBe('Mumbai, India');
     expect(experienceMeta({ period: ' ', location: '' })).toBe('');
   });

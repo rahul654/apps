@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CompareSlider } from '../../components/CompareSlider';
-import { DownloadButton, Segmented, ToolHeader, useObjectUrl } from '../../components/common';
+import { DownloadButton, Segmented, Toggle, ToolHeader, useObjectUrl } from '../../components/common';
 import { DropZone } from '../../components/DropZone';
 import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
 import { uid } from '../../lib/array';
+import { ProgressButton, RangeBubble } from '../../lib/motion/motion';
 import { baseName, formatBytes, percentSaved, savedLabel } from '../../lib/format';
 import { FORMAT_EXT, FORMAT_LABEL, type ImageJobOptions, type ImageJobResult, type OutputFormat } from '../../lib/image/process';
 import { detectEncodeSupport, processImage } from '../../lib/image/runner';
@@ -58,6 +59,7 @@ export default function ImageTool() {
   const [background, setBackground] = useState('#ffffff');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [runDone, setRunDone] = useState({ done: 0, total: 0 });
   const cancelRef = useRef(false);
 
   useEffect(() => {
@@ -85,6 +87,7 @@ export default function ImageTool() {
   const run = async (targets: Item[]) => {
     if (targets.length === 0) return;
     setRunning(true);
+    setRunDone({ done: 0, total: targets.length });
     cancelRef.current = false;
     const queue = [...targets];
     const currentSig = sig;
@@ -99,6 +102,7 @@ export default function ImageTool() {
         } catch (e) {
           update(it.id, { status: 'error', error: errorMessage(e), result: undefined });
         }
+        setRunDone((r) => ({ ...r, done: r.done + 1 }));
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -210,7 +214,7 @@ export default function ImageTool() {
             <span>
               Quality: {quality}% {lossy ? '' : '(PNG is lossless — quality not used)'}
             </span>
-            <input type="range" min={10} max={100} value={quality} onChange={(e) => setQuality(Number(e.target.value))} disabled={!lossy} />
+            <RangeBubble min={10} max={100} value={quality} format={(v) => `${v}%`} onChange={(e) => setQuality(Number(e.target.value))} disabled={!lossy} />
           </label>
           <div className="field">
             <span>Resize</span>
@@ -241,7 +245,7 @@ export default function ImageTool() {
           {resizeKind === 'percent' && (
             <label className="field">
               <span>Scale: {percent}%</span>
-              <input type="range" min={5} max={200} step={5} value={percent} onChange={(e) => setPercent(Number(e.target.value))} />
+              <RangeBubble min={5} max={200} step={5} value={percent} format={(v) => `${v}%`} onChange={(e) => setPercent(Number(e.target.value))} />
             </label>
           )}
           <div className="field">
@@ -250,8 +254,8 @@ export default function ImageTool() {
               <Segmented label="Rotate" value={rotate} onChange={setRotate} options={[0, 90, 180, 270].map((r) => ({ value: r as Rotation, label: `${r}°` }))} />
             </div>
             <div className="row">
-              <label className="check"><input type="checkbox" checked={flipH} onChange={(e) => setFlipH(e.target.checked)} /> Flip horizontal</label>
-              <label className="check"><input type="checkbox" checked={flipV} onChange={(e) => setFlipV(e.target.checked)} /> Flip vertical</label>
+              <Toggle checked={flipH} onChange={setFlipH}>Flip horizontal</Toggle>
+              <Toggle checked={flipV} onChange={setFlipV}>Flip vertical</Toggle>
             </div>
           </div>
           {(format === 'image/jpeg' || format === 'auto') && (
@@ -267,9 +271,9 @@ export default function ImageTool() {
             </span>
           </Notice>
           <div className="stack-sm">
-            <button type="button" className="btn primary" disabled={running || items.length === 0 || (pending.length === 0 && !stale)} onClick={() => run(stale ? items : pending)}>
-              {running ? 'Working…' : stale ? `Re-run with new settings (${items.length})` : `Convert ${pending.length || ''} image${pending.length === 1 ? '' : 's'}`}
-            </button>
+            <ProgressButton className="btn primary" busy={running} progress={runDone.total ? runDone.done / runDone.total : null} busyLabel="Processing images" disabled={items.length === 0 || (pending.length === 0 && !stale)} onClick={() => run(stale ? items : pending)}>
+              {stale ? `Re-run with new settings (${items.length})` : `Convert ${pending.length || ''} image${pending.length === 1 ? '' : 's'}`}
+            </ProgressButton>
             {running && (
               <button type="button" className="btn" onClick={() => (cancelRef.current = true)}>
                 Stop

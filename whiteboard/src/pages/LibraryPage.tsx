@@ -10,6 +10,7 @@ import { downloadText } from '../lib/download';
 import { serializeScene } from '../lib/excalidrawFile';
 import { fileNameFor, searchBoards, sortBoards } from '../lib/format';
 import { ACCEPT, describeImport, importFiles } from '../lib/importFiles';
+import { Reveal } from '../lib/motion/motion';
 import { getPrefs, setPrefs, type SortMode } from '../lib/prefs';
 import type { Template } from '../lib/templates';
 import { useBoards } from '../store/BoardsStore';
@@ -222,24 +223,24 @@ export function LibraryPage() {
           </div>
         )}
 
-        {loading ? (
-          <p className="muted">Loading boards…</p>
-        ) : boards.length === 0 ? (
-          <div className="empty card">
-            <h2>No boards yet</h2>
-            <p className="muted">Create a board, start from a template, or drop .excalidraw files or a backup anywhere on this page. Everything stays in this browser.</p>
-          </div>
-        ) : visible.length === 0 ? (
-          <p className="muted" role="status">
-            No boards match “{query}”.
-          </p>
-        ) : (
-          <ul className="board-grid" aria-label="Boards">
-            {visible.map((b) => (
-              <BoardCard key={b.id} board={b} thumb={thumbs.get(b.id)} now={now} actions={actions} />
-            ))}
-          </ul>
-        )}
+        <Reveal loading={loading} skeleton={<BoardsSkeleton />} className="library-reveal">
+          {boards.length === 0 ? (
+            <div className="empty card">
+              <h2>No boards yet</h2>
+              <p className="muted">Create a board, start from a template, or drop .excalidraw files or a backup anywhere on this page. Everything stays in this browser.</p>
+            </div>
+          ) : visible.length === 0 ? (
+            <p className="muted" role="status">
+              No boards match “{query}”.
+            </p>
+          ) : (
+            <ul className="board-grid" aria-label="Boards">
+              {visible.map((b) => (
+                <BoardCard key={b.id} board={b} thumb={thumbs.get(b.id)} now={now} actions={actions} />
+              ))}
+            </ul>
+          )}
+        </Reveal>
         <p className="muted tiny footnote">Boards are saved in this browser (IndexedDB). Use Backup → Export to keep a copy or move them to another device.</p>
       </main>
 
@@ -265,6 +266,30 @@ export function LibraryPage() {
 
       {removed && <UndoToast key={removed.meta.id} title={removed.meta.title} onUndo={() => void undoRemove().catch(fail)} onDismiss={dismissRemoved} />}
     </div>
+  );
+}
+
+/** Placeholder cards while the boards are read from IndexedDB; the list then sweeps in (motion kit). */
+function BoardsSkeleton() {
+  return (
+    <>
+      <ul className="board-grid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i} className="board-card skel-card">
+            <span className="mo-skel skel-thumb" />
+            <span className="board-info">
+              <span className="board-text">
+                <span className="mo-skel skel-line" />
+                <span className="mo-skel skel-line short" />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="sr-only" role="status">
+        Loading boards…
+      </p>
+    </>
   );
 }
 

@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { deleteCategory, moveCategory, renameCategory, setPlaylistId } from '../../lib/edit';
+import { HoldButton } from '../../lib/motion/motion';
 import type { Catalog, Category } from '../../types';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { Icon } from '../Icon';
 
 /** Title, playlist id, order and delete for the selected category. Edits go straight into the working copy. */
@@ -18,8 +17,8 @@ export function CategoryDetails({
   run: (fn: (c: Catalog) => Catalog) => boolean;
   onDeleted: () => void;
 }) {
-  const [confirm, setConfirm] = useState(false);
   const id = category.id;
+  const songs = category.songs.length;
   return (
     <div className="card cat-details" id="category-details">
       <div className="cat-fields">
@@ -50,25 +49,19 @@ export function CategoryDetails({
           <button type="button" className="btn small icon ghost" aria-label="Move category down" disabled={index >= count - 1} onClick={() => run((c) => moveCategory(c, id, 1))}>
             <Icon name="down" />
           </button>
-          <button type="button" className="btn small danger" onClick={() => setConfirm(true)}>
+          <HoldButton
+            className="btn small danger"
+            holdMs={songs > 0 ? 1500 : 900}
+            hint={songs === 0 ? 'Hold to delete' : `Hold to delete (${songs === 1 ? '1 song' : `${songs} songs`})`}
+            onConfirm={() => {
+              if (run((c) => deleteCategory(c, id))) onDeleted();
+            }}
+          >
             <Icon name="trash" />
             Delete category
-          </button>
+          </HoldButton>
         </span>
       </div>
-      {confirm && (
-        <ConfirmDialog
-          title={`Delete “${category.title || id}”?`}
-          body={category.songs.length === 1 ? 'Its 1 song is deleted too.' : `Its ${category.songs.length} songs are deleted too.`}
-          confirmLabel="Delete"
-          danger
-          onConfirm={() => {
-            setConfirm(false);
-            if (run((c) => deleteCategory(c, id))) onDeleted();
-          }}
-          onClose={() => setConfirm(false)}
-        />
-      )}
     </div>
   );
 }

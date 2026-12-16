@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { CompareSlider } from '../../components/CompareSlider';
-import { DownloadButton, Segmented, ToolHeader, useObjectUrl } from '../../components/common';
+import { DownloadButton, Segmented, Toggle, ToolHeader, useObjectUrl } from '../../components/common';
 import { DropZone } from '../../components/DropZone';
 import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
 import { LicenceList, ocrLicenceLinks } from '../../components/Licences';
 import { uid } from '../../lib/array';
 import { bytesToBlob, pdfBlob, type OutputFile } from '../../lib/download';
 import { baseName } from '../../lib/format';
+import { ProgressButton } from '../../lib/motion/motion';
 import { isCancelled, PSM_LABEL, type PageSegMode } from '../../lib/ocr/engine';
 import { canvasBlob, fileToCanvas, fitCanvas, preprocessCanvas, releaseCanvas, rotateCanvas, scaleCanvas } from '../../lib/ocr/imageOps';
 import type { OcrModel } from '../../lib/ocr/langs';
@@ -105,6 +106,7 @@ export default function OcrTool() {
   const [settings, setSettingsState] = useState<Settings>(loadPrefs);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [runDone, setRunDone] = useState({ done: 0, total: 0 });
   const [status, setStatus] = useState<{ label: string; fraction?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showBoxes, setShowBoxes] = useState(true);
@@ -201,6 +203,7 @@ export default function OcrTool() {
     setError(null);
     setPdfOut(null);
     setRunning(true);
+    setRunDone({ done: 0, total: targets.length });
     cancelled.current = false;
     const s = settings;
     try {
@@ -219,6 +222,7 @@ export default function OcrTool() {
               if (isCancelled(e) || cancelled.current) update(it.id, { status: 'cancelled', stage: undefined, progress: undefined });
               else update(it.id, { status: 'error', error: errorMessage(e), stage: undefined, progress: undefined });
             }
+            setRunDone((r) => ({ ...r, done: r.done + 1 }));
           }
         }),
       );
@@ -242,6 +246,7 @@ export default function OcrTool() {
   const stale = done.filter((i) => i.sig !== sig);
   const words = selected?.result?.lines.flatMap((l) => l.words) ?? [];
   const combinedText = useMemo(() => done.map((i) => (done.length > 1 ? `--- ${i.file.name} ---\n${i.text ?? ''}` : i.text ?? '')).join('\n\n'), [done]);
+  const runProgress = runDone.total ? Math.min(1, (runDone.done + items.reduce((n, i) => n + (i.status === 'working' ? i.progress ?? 0 : 0), 0)) / runDone.total) : null;
   const overall = done.length ? Math.round(done.reduce((s, i) => s + (i.result!.confidence || 0), 0) / done.length) : 0;
 
   const pickWord = (i: number) => {
@@ -324,8 +329,8 @@ export default function OcrTool() {
             <div className="card stack">
               <div className="row">
                 <h2 className="grow" style={{ margin: 0 }}>{selected.file.name}</h2>
-                <label className="check small"><input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} /> Word boxes</label>
-                <label className="check small"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} disabled={!selected.processed} /> Before/after</label>
+                <Toggle small checked={showBoxes} onChange={setShowBoxes}>Word boxes</Toggle>
+                <Toggle small checked={compare} onChange={setCompare} disabled={!selected.processed}>Before/after</Toggle>
               </div>
               <Preview item={selected} showBoxes={showBoxes} compare={compare} hovered={hovered} onHover={setHovered} onPick={pickWord} />
               {selected.result && showBoxes && <p className="tiny muted">Orange boxes: confidence under {LOW_CONFIDENCE}% — worth checking. Click a box to find the word in the text.</p>}
@@ -383,10 +388,10 @@ export default function OcrTool() {
           </label>
           <div className="field">
             <span>Prepare the image</span>
-            <label className="check small"><input type="checkbox" checked={settings.grayscale} onChange={(e) => setSettings({ ...settings, grayscale: e.target.checked })} /> Grayscale</label>
-            <label className="check small"><input type="checkbox" checked={settings.contrast} onChange={(e) => setSettings({ ...settings, contrast: e.target.checked })} /> Boost contrast</label>
-            <label className="check small"><input type="checkbox" checked={settings.binarize} onChange={(e) => setSettings({ ...settings, binarize: e.target.checked })} /> Black &amp; white (Otsu)</label>
-            <label className="check small"><input type="checkbox" checked={settings.upscale} onChange={(e) => setSettings({ ...settings, upscale: e.target.checked })} /> Upscale small text automatically</label>
+            <Toggle small checked={settings.grayscale} onChange={(v) => setSettings({ ...settings, grayscale: v })}>Grayscale</Toggle>
+            <Toggle small checked={settings.contrast} onChange={(v) => setSettings({ ...settings, contrast: v })}>Boost contrast</Toggle>
+            <Toggle small checked={settings.binarize} onChange={(v) => setSettings({ ...settings, binarize: v })}>Black &amp; white (Otsu)</Toggle>
+            <Toggle small checked={settings.upscale} onChange={(v) => setSettings({ ...settings, upscale: v })}>Upscale small text automatically</Toggle>
           </div>
           <div className="field">
             <span>Rotation</span>
@@ -412,9 +417,9 @@ export default function OcrTool() {
           )}
           {error && <Notice kind="error">{error}</Notice>}
           <div className="row">
-            <button type="button" className="btn primary" disabled={running || !items.length || (!pending.length && !stale.length)} onClick={() => runAll(stale.length && !pending.length ? stale : [...pending, ...stale])}>
-              {running ? 'Recognising…' : stale.length && !pending.length ? `Re-run with new settings (${stale.length})` : `Recognise text${pending.length > 1 ? ` (${pending.length})` : ''}`}
-            </button>
+            <ProgressButton className="btn primary" busy={running} progress={runProgress} busyLabel="Recognising text" disabled={!items.length || (!pending.length && !stale.length)} onClick={() => runAll(stale.length && !pending.length ? stale : [...pending, ...stale])}>
+              {stale.length && !pending.length ? `Re-run with new settings (${stale.length})` : `Recognise text${pending.length > 1 ? ` (${pending.length})` : ''}`}
+            </ProgressButton>
             {running && <button type="button" className="btn" onClick={cancel}>Cancel</button>}
           </div>
           <p className="tiny muted">

@@ -7,9 +7,11 @@ import { IconMic, IconShield, IconUpload, IconBolt, IconClose } from '../compone
 import { ProgressBar } from '../components/Progress';
 import { RecordPanel } from '../components/RecordPanel';
 import { SettingsPanel, useResolvedBackend } from '../components/Settings';
+import { downloadProgress, overallProgress } from '../lib/jobProgress';
 import { languageName } from '../lib/languages';
 import { CHUNK_SECONDS, STRIDE_SECONDS } from '../lib/merge';
 import { modelById } from '../lib/models';
+import { ProgressButton, useGlide } from '../lib/motion/motion';
 import { formatBytes, formatClock, formatDuration } from '../lib/time';
 import { jobStore, useJob, type JobState } from '../store/job';
 import { usePrefs } from '../store/prefs';
@@ -27,11 +29,7 @@ function titleFromFile(name: string): string {
 
 function JobProgress({ job }: { job: JobState }) {
   const model = modelById(job.prefs?.model ?? '');
-  // Compressed JSON files arrive without a length, and files start one after another, so the
-  // catalogue size is the floor for the total (the bar would otherwise jump backwards).
-  const expected = model && job.backend ? model.mb[job.backend] * 1e6 : 0;
-  const loaded = job.files.reduce((s, f) => s + Math.min(f.loaded, f.total), 0);
-  const total = Math.max(expected, job.files.reduce((s, f) => s + f.total, 0));
+  const { loaded, total } = downloadProgress(job);
   const duration = job.input?.duration ?? 0;
   const step = CHUNK_SECONDS - 2 * STRIDE_SECONDS;
   const covered = job.windowsTotal ? Math.min(duration, job.windowsDone >= job.windowsTotal ? duration : job.windowsDone * step) : 0;
@@ -113,6 +111,7 @@ export function TranscribePage() {
   const navigate = useNavigate();
   const { backend } = useResolvedBackend(prefs.backend);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { rowRef: tabRowRef, pillRef: tabPillRef } = useGlide<HTMLDivElement>(tab);
 
   // Open the saved transcript when a run finishes while this page is showing.
   const prevStatus = useRef(job.status);
@@ -147,7 +146,8 @@ export function TranscribePage() {
         </p>
       </header>
 
-      <div className="tabs" role="tablist" aria-label="Input">
+      <div className="tabs mo-glide" role="tablist" aria-label="Input" ref={tabRowRef}>
+        <span className="mo-glide-pill" ref={tabPillRef} aria-hidden="true" />
         {TABS.map(([id, label, Icon], i) => (
           <button
             key={id}
@@ -201,16 +201,22 @@ export function TranscribePage() {
                 {formatDuration(input.duration)} · {input.source === 'mic' ? 'microphone recording' : input.blob.type || 'file'} · {formatBytes(input.blob.size)}
               </p>
               <SettingsPanel prefs={prefs} onChange={setPrefs} disabled={running} cacheKey={job.status} />
-              {!running && (
-                <div className="row">
-                  <button type="button" className="btn primary big" onClick={() => void jobStore.start(prefs)}>
-                    {prefs.task === 'translate' ? 'Translate to English' : 'Transcribe'}
-                  </button>
+              <div className="row">
+                <ProgressButton
+                  className="btn primary big"
+                  busy={running}
+                  progress={overallProgress(job)}
+                  busyLabel={job.prefs?.task === 'translate' ? 'Translating' : 'Transcribing'}
+                  onClick={() => void jobStore.start(prefs)}
+                >
+                  {prefs.task === 'translate' ? 'Translate to English' : 'Transcribe'}
+                </ProgressButton>
+                {!running && (
                   <span className="muted small">
                     {model?.label} model on {backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}
                   </span>
-                </div>
-              )}
+                )}
+              </div>
             </section>
           )}
 

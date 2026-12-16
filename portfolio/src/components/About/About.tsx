@@ -14,7 +14,7 @@ export default function About() {
   const github = showGithubProfile && githubUserName.trim() !== '';
   return (
     <div className="page about-section">
-      <PageHead eyebrow="About" title="About me" lead={headline.trim() || undefined} />
+      <PageHead title="About me" lead={headline.trim() || undefined} />
       <div className="container section-tight about-layout">
         <div className="prose">
           {about.map((p, i) => (
@@ -27,13 +27,13 @@ export default function About() {
       </div>
 
       {experience.length > 0 && (
-        <Section id="about-experience" eyebrow="Experience" title="Where I’ve worked">
+        <Section id="about-experience" title="Where I’ve worked">
           <Experience items={experience} />
         </Section>
       )}
 
       {(skillsetIconName.length > 0 || toolsSkillsetIconName.length > 0) && (
-        <Section id="about-skills" eyebrow="Skills" title="What I work with">
+        <Section id="about-skills" title="What I work with">
           {skillsetIconName.length > 0 && (
             <>
               <h3 className="subhead">Languages, frameworks and platforms</h3>
@@ -50,7 +50,7 @@ export default function About() {
       )}
 
       {github && (
-        <Section id="about-github" eyebrow="GitHub" title="Days I code">
+        <Section id="about-github" title="Days I code">
           <Suspense fallback={null}>
             <Github username={githubUserName.trim()} />
           </Suspense>

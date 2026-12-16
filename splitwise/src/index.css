@@ -14,6 +14,12 @@
   --hover: #f0faf7;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 16px rgba(0, 0, 0, 0.04);
+  /* Motion kit colours (src/lib/motion/motion.css) from the app's tokens. */
+  --mo-accent: var(--brand);
+  --mo-danger: var(--danger);
+  --mo-track: color-mix(in srgb, var(--muted) 45%, transparent);
+  --mo-pill: var(--brand);
+  --mo-skel: var(--border);
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 15px;
@@ -34,6 +40,7 @@
     --card: #1c2125;
     --hover: #1f2b28;
     --shadow: none;
+    --mo-skel-shine: rgba(255, 255, 255, 0.08);
     color-scheme: dark;
   }
 }
@@ -138,6 +145,8 @@ textarea { resize: vertical; }
 .segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; }
 .segmented button { flex: 1; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-size: 0.87rem; white-space: nowrap; }
 .segmented button.active { background: var(--brand); color: #fff; font-weight: 600; }
+.segmented.mo-glide button { transition: color var(--mo-med) var(--mo-ease-out); }
+.segmented.mo-glide button.active { background: transparent; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); cursor: pointer; font-size: 0.9rem; }
@@ -145,8 +154,8 @@ textarea { resize: vertical; }
 .inline-add { display: flex; gap: 8px; margin-top: 8px; }
 
 .toggle { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.toggle span { display: flex; flex-direction: column; }
-.toggle input { margin-top: 3px; }
+.toggle > span:not(.mo-switch) { display: flex; flex-direction: column; }
+.mo-switch input[type='checkbox'] { width: auto; height: auto; }
 .toggle.compact { margin-top: 12px; align-items: center; font-size: 0.9rem; }
 
 .check-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; max-height: 220px; overflow-y: auto; }
@@ -183,6 +192,10 @@ textarea { resize: vertical; }
 .with-aside { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
 .aside { display: flex; flex-direction: column; gap: 14px; }
 .aside-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.hold-note { margin: -6px 0 0; text-align: right; }
+.hold-confirm { margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: var(--hover); }
+.hold-confirm p { margin: 0; }
+.hold-confirm .button-row { margin-top: 8px; }
 @media (max-width: 1000px) {
   .with-aside { grid-template-columns: 1fr; }
   .aside { order: -1; }
@@ -240,7 +253,7 @@ textarea { resize: vertical; }
 .expense-details { padding: 4px 14px 14px 98px; background: var(--hover); }
 .detail-lines li { padding: 2px 0; font-size: 0.92rem; }
 .expense-details p { margin: 8px 0 0; }
-.notes { padding: 8px 10px; border-left: 3px solid var(--brand); background: var(--card); border-radius: 4px; white-space: pre-wrap; font-size: 0.9rem; }
+.notes { padding: 8px 10px; background: var(--card); border-radius: 6px; white-space: pre-wrap; font-size: 0.9rem; }
 .detail-actions { display: flex; gap: 8px; margin-top: 12px; }
 @media (max-width: 520px) {
   .expense-summary { gap: 8px; padding: 10px; }
@@ -250,6 +263,10 @@ textarea { resize: vertical; }
 
 .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .filters input { flex: 2 1 220px; }
+.filters .mo-search { --mo-search-closed: 42px; --mo-search-open: 320px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.filters .mo-search input { flex: 0 1 auto; min-width: 0; width: var(--mo-search-closed); }
+.filters .mo-search:focus-within input, .filters .mo-search input:not(:placeholder-shown) { width: var(--mo-search-open); }
+.mo-search-icon { color: var(--muted); }
 .filters select { flex: 1 1 150px; width: auto; }
 
 .activity-list { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { owedBy, paidBy, sortExpenses } from '../lib/balances';
 import { categoryOf } from '../lib/categories';
 import { dateParts, formatDate, monthLabel, timeAgo } from '../lib/date';
+import { HoldButton } from '../lib/motion/motion';
 import { useApp } from '../store/AppStore';
 import { ME, type Expense } from '../types';
 import { ExpenseForm } from './ExpenseForm';
@@ -104,11 +105,6 @@ function ExpenseRow({
     right = <div className="muted"><small>no balance</small></div>;
   }
 
-  function remove() {
-    const what = isPayment ? 'this payment' : `"${e.description}"`;
-    if (window.confirm(`Delete ${what}? This can't be undone.`)) dispatch({ type: 'expense/delete', id: e.id });
-  }
-
   return (
     <li className={`expense ${isPayment ? 'payment' : ''} ${open ? 'open' : ''}`}>
       <button type="button" className="expense-summary" onClick={onToggle} aria-expanded={open}>
@@ -163,7 +159,14 @@ function ExpenseRow({
           {e.notes && <p className="notes">{e.notes}</p>}
           <div className="detail-actions">
             <button type="button" className="btn btn-small" onClick={onEdit}>Edit</button>
-            <button type="button" className="btn btn-small btn-danger" onClick={remove}>Delete</button>
+            <HoldButton
+              className="btn btn-small btn-danger"
+              hint="Hold to delete · can't be undone"
+              aria-label={isPayment ? 'Delete this payment (hold to confirm)' : `Delete "${e.description}" (hold to confirm)`}
+              onConfirm={() => dispatch({ type: 'expense/delete', id: e.id })}
+            >
+              Delete
+            </HoldButton>
           </div>
         </div>
       )}

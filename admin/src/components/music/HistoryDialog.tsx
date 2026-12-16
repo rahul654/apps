@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '../../lib/format';
+import { HoldButton } from '../../lib/motion/motion';
 import { errorText, fetchHistory, music, restore, type Backup } from '../../store/music';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
 
@@ -9,7 +9,7 @@ import { Modal } from '../Modal';
 export function HistoryDialog({ dirty, onClose, onRestored }: { dirty: boolean; onClose: () => void; onRestored: (revision: number) => void }) {
   const [list, setList] = useState<Backup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pick, setPick] = useState<Backup | null>(null);
+  const [restoring, setRestoring] = useState<Backup | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -23,13 +23,16 @@ export function HistoryDialog({ dirty, onClose, onRestored }: { dirty: boolean; 
   }, []);
 
   const doRestore = async (b: Backup) => {
+    if (restoring) return;
+    setError(null);
+    setRestoring(b);
     try {
       const ok = await restore(b.id);
-      setPick(null);
+      setRestoring(null);
       if (ok) onRestored(music.get().revision);
       onClose();
     } catch (err) {
-      setPick(null);
+      setRestoring(null);
       setError(errorText(err));
     }
   };
@@ -43,7 +46,15 @@ export function HistoryDialog({ dirty, onClose, onRestored }: { dirty: boolean; 
         </button>
       </div>
       <div className="dialog-body stack">
-        <p className="small muted">A copy is kept before every save (the newest 20). Restoring one makes it the current list as a new revision.</p>
+        <p className="small muted">
+          A copy is kept before every save (the newest 20). Restoring one makes it the current list as a new revision.
+          {dirty && ' Your unsaved changes are thrown away.'}
+        </p>
+        {restoring && (
+          <p className="status" role="status">
+            <span className="spinner" aria-hidden="true" /> Restoring revision {restoring.revision}…
+          </p>
+        )}
         {error && (
           <p className="error-text" role="alert">
             {error}
@@ -63,23 +74,14 @@ export function HistoryDialog({ dirty, onClose, onRestored }: { dirty: boolean; 
                   <strong>Revision {b.revision}</strong>
                   <span className="small muted"> · {formatDateTime(b.savedAt)} · {b.songs} songs</span>
                 </span>
-                <button type="button" className="btn small" onClick={() => setPick(b)}>
+                <HoldButton className="btn small" holdMs={1500} hint="Hold to restore" disabled={restoring !== null} onConfirm={() => void doRestore(b)}>
                   Restore
-                </button>
+                </HoldButton>
               </li>
             ))}
           </ul>
         )}
       </div>
-      {pick && (
-        <ConfirmDialog
-          title={`Restore revision ${pick.revision}?`}
-          body={`The current list is backed up first, then revision ${pick.revision} (${pick.songs} songs) becomes current.${dirty ? ' Your unsaved changes are thrown away.' : ''}`}
-          confirmLabel="Restore"
-          onConfirm={() => doRestore(pick)}
-          onClose={() => setPick(null)}
-        />
-      )}
     </Modal>
   );
 }

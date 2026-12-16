@@ -20,6 +20,7 @@ apps/                          ← git root; repo name "apps" = the /apps URL pr
 ├── gate/                      ← password gate for every app page except PUBLIC_APPS; the home page is open (not an app: no package.json)
 ├── docs/changelog/            ← one file per feature that isn't inside an app
 ├── docs/design-system.md      ← shared look for the home page, music/ and admin/ (tokens + components)
+├── docs/motion-kit/           ← master copy of the motion kit (micro-interactions); every app keeps a copy in src/lib/motion/
 ├── .github/workflows/deploy.yml  ← on push to main: build-site (with .build-cache restored) → deploy to Pages
 ├── README.md                  ← how to run + host on GitHub Pages
 ├── splitwise/                 ← expense splitting (Vite + React 19 + TypeScript)
@@ -46,12 +47,13 @@ apps/                          ← git root; repo name "apps" = the /apps URL pr
 2. **Relative asset URLs.** For Vite use `base: './'`. Never hard-code `/apps/<app>/`, so the app keeps working if the repo or folder is renamed.
 3. **Hash routing** (`HashRouter`). GitHub Pages has no SPA fallback, so `BrowserRouter` deep links would 404 on refresh.
 4. **No backend.** Everything is static. Persist data client-side (localStorage) and namespace keys per app, e.g. `splitwise:data:v1`. Exceptions that talk to a Google Apps Script you deploy yourself (still no server of our own): the password gate, `files/` (its data lives in Google Drive), and `admin/` + `music/` + `portfolio/` (the apps-admin script; data in a private Drive folder).
-5. **Adding or removing an app** (a top-level folder with a buildable `package.json`): in the same change, update
+5. **Motion:** interactions come from the motion kit (`docs/motion-kit/`, copied into each app's `src/lib/motion/`): hold-to-confirm instead of `window.confirm` for deletes, `useGlide` for tab rows, `ProgressButton` for waits, etc. Change the master and every copy together.
+6. **Adding or removing an app** (a top-level folder with a buildable `package.json`): in the same change, update
    - the card list in the root `index.html` (one `<li>` with `href="./<folder>/"` per app, none for removed ones),
    - the app table in `README.md`,
    - this file: the tree above, the Commands table and the app's own section (add one for a new app, delete it for a removed one).
    `scripts/build-site.mjs` fails the build (locally and in CI) when the `index.html` cards don't match the app folders, so a deleted app can't stay on the home page.
-6. An optional `test` script runs automatically before the build in CI. A failing test blocks the deploy.
+7. An optional `test` script runs automatically before the build in CI. A failing test blocks the deploy.
 
 ## Commands
 

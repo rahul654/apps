@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ToolHeader } from '../../components/common';
+import { TabRow, ToolHeader } from '../../components/common';
 import { DropZone } from '../../components/DropZone';
 import { errorMessage, Loading, Notice } from '../../components/Feedback';
 import { decodeOnMain } from '../../lib/image/runner';
@@ -104,7 +104,7 @@ function ResultCard({ result, onAgain }: { result: Decoded; onAgain?: () => void
       )}
       <div className="row">
         {result.url && (
-          <a className="btn primary" href={result.url} target="_blank" rel="noopener noreferrer">Open link ↗</a>
+          <a className="btn primary" href={result.url} target="_blank" rel="noopener noreferrer">Open link</a>
         )}
         {result.kind === 'wifi' && result.wifi?.password && <button type="button" className="btn" onClick={() => copy(result.wifi!.password, 'Password copied')}>Copy password</button>}
         <button type="button" className="btn" onClick={() => copy(result.text, 'Copied')}>Copy text</button>
@@ -273,13 +273,13 @@ export default function QrScanner() {
   return (
     <>
       <ToolHeader emoji="📷" title="QR code scanner">
-        Scan with your camera or from a picture. <Link to="/qr">Make a QR code instead →</Link>
+        Scan with your camera or from a picture. <Link to="/qr">Make a QR code instead</Link>
       </ToolHeader>
       <div style={{ maxWidth: 680 }}>
-        <div className="tabs" role="tablist" aria-label="Scan source">
+        <TabRow label="Scan source" active={mode}>
           <button type="button" role="tab" aria-selected={mode === 'camera'} onClick={() => setMode('camera')}>Camera</button>
           <button type="button" role="tab" aria-selected={mode === 'image'} onClick={() => setMode('image')}>Image / screenshot</button>
-        </div>
+        </TabRow>
         {mode === 'camera' ? <CameraScanner /> : <ImageScanner />}
       </div>
     </>

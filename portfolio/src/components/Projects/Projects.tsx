@@ -6,7 +6,7 @@ export default function Projects() {
   const { projects } = useContent();
   return (
     <div className="page project-section">
-      <PageHead eyebrow="Work" title="Selected work" lead="Products I’ve designed, built and shipped, at work and on my own." />
+      <PageHead title="Selected work" lead="Products I’ve designed, built and shipped, at work and on my own." />
       <div className="container section-tight">
         {projects.length > 0 ? (
           <div className="project-grid">

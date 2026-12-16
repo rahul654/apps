@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DownloadButton, Segmented, ToolHeader } from '../../components/common';
-import { errorMessage, Notice, ProgressBar } from '../../components/Feedback';
+import { errorMessage, Notice } from '../../components/Feedback';
+import { ProgressButton } from '../../lib/motion/motion';
 import { moveItem, uid } from '../../lib/array';
 import { pdfBlob, type OutputFile } from '../../lib/download';
 import { baseName, formatBytes } from '../../lib/format';
@@ -28,6 +29,7 @@ export default function OrganizeTool() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [action, setAction] = useState<'save' | 'extract' | 'split'>('save');
   const [error, setError] = useState<string | null>(null);
   const [outputs, setOutputs] = useState<OutputFile[]>([]);
   const [splitMode, setSplitMode] = useState<SplitMode>('every');
@@ -73,9 +75,10 @@ export default function OrganizeTool() {
   const toPlan = (list: Tile[]): PlanItem[] =>
     list.map((t) => (t.src === null ? { kind: 'blank', width: t.size![0], height: t.size![1], rotate: t.rotate } : { kind: 'page', index: t.src, rotate: t.rotate }));
 
-  const exec = async (fn: () => Promise<OutputFile[]>) => {
+  const exec = async (kind: 'save' | 'extract' | 'split', fn: () => Promise<OutputFile[]>) => {
     setError(null);
     setOutputs([]);
+    setAction(kind);
     setBusy(0);
     try {
       setOutputs(await fn());
@@ -86,10 +89,10 @@ export default function OrganizeTool() {
     }
   };
 
-  const saveAll = () => exec(async () => [{ name: `${base}_organized.pdf`, blob: pdfBlob(await buildFromPlan(pdf!.bytes, toPlan(tiles))) }]);
-  const extract = () => exec(async () => [{ name: `${base}_extract.pdf`, blob: pdfBlob(await buildFromPlan(pdf!.bytes, toPlan(selected))) }]);
+  const saveAll = () => exec('save', async () => [{ name: `${base}_organized.pdf`, blob: pdfBlob(await buildFromPlan(pdf!.bytes, toPlan(tiles))) }]);
+  const extract = () => exec('extract', async () => [{ name: `${base}_extract.pdf`, blob: pdfBlob(await buildFromPlan(pdf!.bytes, toPlan(selected))) }]);
   const split = () =>
-    exec(async () => {
+    exec('split', async () => {
       let groups: number[][];
       if (splitMode === 'every') {
         const n = Number(everyN);
@@ -197,8 +200,8 @@ export default function OrganizeTool() {
         <aside className="stack">
           <div className="card stack">
             <h2 style={{ margin: 0 }}>Save</h2>
-            <button type="button" className="btn primary" onClick={saveAll} disabled={busy !== null}>Save {tiles.length}-page PDF</button>
-            <button type="button" className="btn" onClick={extract} disabled={busy !== null || !selected.length}>Extract {selected.length || ''} selected page{selected.length === 1 ? '' : 's'}</button>
+            <ProgressButton className="btn primary" onClick={saveAll} busy={busy !== null && action === 'save'} busyLabel="Building PDF" disabled={busy !== null}>Save {tiles.length}-page PDF</ProgressButton>
+            <ProgressButton className="btn" onClick={extract} busy={busy !== null && action === 'extract'} busyLabel="Building PDF" disabled={busy !== null || !selected.length}>Extract {selected.length || ''} selected page{selected.length === 1 ? '' : 's'}</ProgressButton>
           </div>
           <div className="card stack">
             <h2 style={{ margin: 0 }}>Split</h2>
@@ -215,9 +218,8 @@ export default function OrganizeTool() {
               </label>
             )}
             <span className="tiny muted">{splitPreview} · page numbers refer to the current order.</span>
-            <button type="button" className="btn" onClick={split} disabled={busy !== null}>Split into files (ZIP)</button>
+            <ProgressButton className="btn" onClick={split} busy={busy !== null && action === 'split'} progress={busy || null} busyLabel="Splitting" disabled={busy !== null}>Split into files (ZIP)</ProgressButton>
           </div>
-          {busy !== null && <ProgressBar value={busy || undefined} label="Building PDF" />}
           {error && <Notice kind="error">{error}</Notice>}
           {outputs.length > 0 && (
             <div className="card stack">

@@ -7,6 +7,7 @@ import { FriendForm } from '../components/FriendForm';
 import { EmptyState, PageHeader } from '../components/PageHeader';
 import { SettleUpForm } from '../components/SettleUpForm';
 import { balanceBetween, involves, ledgerFromTransfers } from '../lib/balances';
+import { HoldButton } from '../lib/motion/motion';
 import { useApp } from '../store/AppStore';
 import { ME, type ID } from '../types';
 
@@ -39,16 +40,15 @@ export function FriendPage() {
 
   const anyHistory = data.expenses.some((e) => involves(e, friend.id));
 
+  function blocked() {
+    if (!friend) return;
+    window.alert(`${friend.name} has expenses recorded. Delete those expenses first, then remove them.`);
+  }
+
   function remove() {
     if (!friend) return;
-    if (anyHistory) {
-      window.alert(`${friend.name} has expenses recorded. Delete those expenses first, then remove them.`);
-      return;
-    }
-    if (window.confirm(`Remove ${friend.name}? They will also be removed from any groups.`)) {
-      dispatch({ type: 'person/delete', id: friend.id });
-      navigate('/');
-    }
+    dispatch({ type: 'person/delete', id: friend.id });
+    navigate('/');
   }
 
   return (
@@ -127,8 +127,24 @@ export function FriendPage() {
           )}
           <div className="aside-actions">
             <button type="button" className="btn btn-small" onClick={() => setModal('edit')}>Edit friend</button>
-            <button type="button" className="btn btn-small btn-danger" onClick={remove}>Remove friend</button>
+            {anyHistory ? (
+              <button type="button" className="btn btn-small btn-danger" onClick={blocked}>Remove friend</button>
+            ) : (
+              <HoldButton
+                className="btn btn-small btn-danger"
+                hint="Hold to remove · also leaves their groups"
+                aria-describedby="remove-friend-note"
+                onConfirm={remove}
+              >
+                Remove friend
+              </HoldButton>
+            )}
           </div>
+          {!anyHistory && (
+            <p id="remove-friend-note" className="hold-note muted small">
+              Removing {friend.name} also removes them from any groups.
+            </p>
+          )}
         </aside>
       </div>
 

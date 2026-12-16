@@ -168,8 +168,7 @@ const overlay = (() => {
         --bg: #f5f6fb; --card: #ffffff; --text: #11142a; --muted: #4d546b; --border: #e3e6ef;
         --accent: #6d5dfc; --accent-hover: #5a4af0; --accent-text: #ffffff; --error: #d33a4c;
         --ring: 0 0 0 3px rgba(109, 93, 252, 0.35);
-        --glow: radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, 0.10), transparent 60%),
-                radial-gradient(900px 500px at 110% 0%, rgba(34, 211, 238, 0.08), transparent 60%);
+        --glow: none;
         position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
         background: var(--glow), var(--bg); color: var(--text); overflow: auto;
         font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -179,8 +178,7 @@ const overlay = (() => {
         .wrap { --bg: #0a0c14; --card: #12152199; --text: #eef0fa; --muted: #a7adc4; --border: #252a3f;
                 --accent: #8b7dff; --accent-hover: #a094ff; --accent-text: #0a0c14; --error: #fb7185;
                 --ring: 0 0 0 3px rgba(139, 125, 255, 0.45);
-                --glow: radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, 0.18), transparent 60%),
-                        radial-gradient(900px 500px at 110% 0%, rgba(34, 211, 238, 0.10), transparent 60%); }
+                --glow: none; }
       }
       form { width: min(380px, 100%); box-sizing: border-box; padding: 32px 28px 28px; background: var(--card);
              border: 1px solid var(--border); border-radius: 18px; text-align: center;

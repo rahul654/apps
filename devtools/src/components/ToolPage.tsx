@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { useGlide } from '../lib/motion/motion';
 
 interface Props {
   title: string;
@@ -11,6 +12,8 @@ interface Props {
 }
 
 export function ToolPage({ title, icon, description, children, tabs }: Props) {
+  const { pathname } = useLocation();
+  const glide = useGlide<HTMLElement>(pathname);
   return (
     <article className="tool">
       <header className="tool-header">
@@ -23,7 +26,8 @@ export function ToolPage({ title, icon, description, children, tabs }: Props) {
         </div>
       </header>
       {tabs && (
-        <nav className="subtabs" aria-label={`${title} modes`}>
+        <nav className="subtabs mo-glide" aria-label={`${title} modes`} ref={glide.rowRef}>
+          <span className="mo-glide-pill" ref={glide.pillRef} aria-hidden="true" />
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end ?? true} className={({ isActive }) => `subtab ${isActive ? 'active' : ''}`}>
               {t.label}

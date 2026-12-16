@@ -8,6 +8,7 @@ import { UploadPanel } from '../components/UploadPanel';
 import { ApiError } from '../lib/api';
 import { formatBytes } from '../lib/format';
 import { matchesFilter, type Filter, type Item } from '../lib/items';
+import { Reveal, useGlide } from '../lib/motion/motion';
 import { auth, openLogin } from '../store/auth';
 import { useStore } from '../store/createStore';
 import { deleteItems, library, refresh } from '../store/library';
@@ -31,6 +32,7 @@ export function LibraryPage() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { ids: string[]; fromViewer: boolean }>(null);
   const lastToggled = useRef<string | null>(null);
+  const glide = useGlide<HTMLDivElement>(filter);
 
   const visible = useMemo(() => lib.items.filter((i) => matchesFilter(i, filter)), [lib.items, filter]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, lib.items.filter((i) => matchesFilter(i, f.id)).length])) as Record<Filter, number>, [lib.items]);
@@ -119,7 +121,8 @@ export function LibraryPage() {
   return (
     <div className="library" {...dropHandlers}>
       <div className="toolbar">
-        <div className="filters" role="tablist" aria-label="Show">
+        <div className="filters mo-glide" role="tablist" aria-label="Show" ref={glide.rowRef}>
+          <span className="mo-glide-pill" ref={glide.pillRef} aria-hidden="true" />
           {FILTERS.map((f) => (
             <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className={`chip${filter === f.id ? ' active' : ''}`} onClick={() => setFilter(f.id)}>
               {f.label}
@@ -146,36 +149,47 @@ export function LibraryPage() {
 
       {lib.error && lib.status === 'ready' && <p className="notice small">{lib.error} Showing what was loaded before.</p>}
 
-      {lib.status === 'loading' ? (
-        <ul className="grid" aria-busy="true" aria-label="Loading">
-          {Array.from({ length: 8 }, (_, i) => (
-            <li key={i} className="card skeleton" />
-          ))}
-        </ul>
-      ) : lib.status === 'error' ? (
-        <div className="empty">
-          <p className="error">{lib.error}</p>
-          <button type="button" className="btn" onClick={() => void refresh()}>
-            Try again
-          </button>
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="empty">
-          <div className="empty-icon" aria-hidden="true">
-            {filter === 'text' ? '📝' : '🗂️'}
+      <Reveal
+        loading={lib.status === 'loading'}
+        skeleton={
+          <ul className="grid" aria-busy="true" aria-label="Loading">
+            {Array.from({ length: 8 }, (_, i) => (
+              <li key={i} className="card" aria-hidden="true">
+                <div className="mo-skel skel-visual" />
+                <div className="card-meta">
+                  <span className="mo-skel skel-line" />
+                  <span className="mo-skel skel-line short" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        }
+      >
+        {lib.status === 'error' ? (
+          <div className="empty">
+            <p className="error">{lib.error}</p>
+            <button type="button" className="btn" onClick={() => void refresh()}>
+              Try again
+            </button>
           </div>
-          <p>{lib.items.length ? 'Nothing here with this filter.' : 'Nothing shared yet.'}</p>
-          {!lib.items.length && (
-            <p className="muted small">{signedIn ? 'Attach photos, videos or files with 📎, or paste text below and press Send.' : 'Photos, videos, files and text uploaded here show up for everyone who opens this page.'}</p>
-          )}
-        </div>
-      ) : (
-        <ul className="grid">
-          {visible.map((item) => (
-            <ItemCard key={item.id} item={item} selectable={signedIn} selected={selected.has(item.id)} onToggle={toggle} onOpen={(id) => navigate(`/i/${encodeURIComponent(id)}`)} />
-          ))}
-        </ul>
-      )}
+        ) : visible.length === 0 ? (
+          <div className="empty">
+            <div className="empty-icon" aria-hidden="true">
+              {filter === 'text' ? '📝' : '🗂️'}
+            </div>
+            <p>{lib.items.length ? 'Nothing here with this filter.' : 'Nothing shared yet.'}</p>
+            {!lib.items.length && (
+              <p className="muted small">{signedIn ? 'Attach photos, videos or files with 📎, or paste text below and press Send.' : 'Photos, videos, files and text uploaded here show up for everyone who opens this page.'}</p>
+            )}
+          </div>
+        ) : (
+          <ul className="grid">
+            {visible.map((item) => (
+              <ItemCard key={item.id} item={item} selectable={signedIn} selected={selected.has(item.id)} onToggle={toggle} onOpen={(id) => navigate(`/i/${encodeURIComponent(id)}`)} />
+            ))}
+          </ul>
+        )}
+      </Reveal>
 
       <div className="dock">
         <UploadPanel />
@@ -223,6 +237,7 @@ export function LibraryPage() {
           }
           confirmLabel="Delete"
           danger
+          holdHint="Hold to delete permanently"
           onConfirm={() => runDelete(confirm.ids, confirm.fromViewer)}
           onClose={() => setConfirm(null)}
         />

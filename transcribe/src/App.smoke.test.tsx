@@ -200,9 +200,19 @@ describe('routes', () => {
     await act(async () => input.form!.requestSubmit());
     await settle(el, (t) => t.includes('Renamed one'));
     expect(el.querySelector('.lib-title')?.textContent).toBe('Renamed one');
-    // Delete with confirmation
-    await click(el.querySelector('[aria-label="Delete Renamed one"]'));
-    await click(byText(el, 'button.danger', 'Delete'));
+    // Delete: a click only shows the hint; holding past holdMs deletes
+    const del = el.querySelector<HTMLElement>('[aria-label="Delete Renamed one"]')!;
+    await act(async () => {
+      del.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+      del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    });
+    expect(del.textContent).toContain('Hold to delete');
+    expect(await transcriptStore.get('lib1')).not.toBeNull();
+    await act(async () => {
+      del.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+      await new Promise((r) => setTimeout(r, 1000));
+      del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    });
     await settle(el, (t) => t.includes('No transcripts yet'));
     expect(await transcriptStore.get('lib1')).toBeNull();
     expect(errors).toEqual([]);
@@ -301,7 +311,12 @@ describe('transcription flow (fake worker)', () => {
     });
     await click(byText(el, 'button', 'Transcribe'));
     await settle(el, (t) => t.includes('Hello café world.'));
+    // The start button has turned into the run's progress bar; Cancel stays available
+    const start = byText(el, 'button.mo-pbtn', 'Transcribe')!;
+    expect(start.getAttribute('aria-busy')).toBe('true');
+    expect(Number(start.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'))).toBeCloseTo(57.5, -0.5);
     await click(byText(el, 'button', 'Cancel'));
+    expect(start.hasAttribute('aria-busy')).toBe(false);
     expect(el.textContent).toContain('Cancelled');
     expect(el.textContent).toContain('1 segment was transcribed');
     await click(byText(el, 'button', 'Save what’s done'));

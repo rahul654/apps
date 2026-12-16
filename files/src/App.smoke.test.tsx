@@ -89,6 +89,11 @@ describe('Files page', () => {
     expect(document.querySelector('.composer')).toBeNull();
     expect(document.querySelector('.card-check')).toBeNull();
     expect(text()).toContain("35 B / 1 GB");
+    // The tab row has the glide pill; switching tabs keeps one selected tab.
+    expect(document.querySelector('.filters.mo-glide > .mo-glide-pill[aria-hidden=true]')).toBeTruthy();
+    await act(async () => button('Texts').click());
+    expect([...document.querySelectorAll('.filters [role=tab][aria-selected=true]')].map((t) => t.textContent)).toEqual(['Texts1']);
+    expect(text()).not.toContain('beach.jpg');
     expect(errors).toEqual([]);
     await done();
   });
@@ -141,7 +146,25 @@ describe('Files page', () => {
     expect(text()).toContain('2 selected');
     await act(async () => button('🗑 Delete').click());
     expect(text()).toContain('Delete 2 items permanently?');
-    await act(async () => [...document.querySelectorAll('.confirm button')].find((b) => b.textContent === 'Delete')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const del = document.querySelector<HTMLButtonElement>('.confirm .mo-hold')!;
+    expect(del.textContent).toContain('Delete');
+    expect(text()).toContain('skips the Drive Trash'); // the permanent warning still shows
+    // A quick click only shows the hint; nothing is deleted.
+    await act(async () => {
+      del.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+      del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    });
+    expect(del.querySelector('[role=status]')?.textContent).toBe('Hold to delete permanently');
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+    });
+    expect(gs.post({ action: 'list' }).items).toHaveLength(3);
+    // Holding past holdMs deletes.
+    await act(async () => {
+      del.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+      await new Promise((r) => setTimeout(r, 1000));
+      del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    });
     await waitFor(() => gs.post({ action: 'list' }).items.length === 1);
     await waitFor(() => document.querySelectorAll('.card').length === 1);
     expect(errors).toEqual([]);

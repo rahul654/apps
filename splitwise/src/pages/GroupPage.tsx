@@ -8,6 +8,7 @@ import { EmptyState, PageHeader } from '../components/PageHeader';
 import { SettleUpForm } from '../components/SettleUpForm';
 import { netBalances, owedBy, paidBy } from '../lib/balances';
 import { groupTypeOf } from '../lib/categories';
+import { HoldButton } from '../lib/motion/motion';
 import { useApp } from '../store/AppStore';
 import { ME, type Transfer } from '../types';
 
@@ -33,13 +34,8 @@ export function GroupPage() {
 
   function remove() {
     if (!group) return;
-    const msg = expenses.length
-      ? `Delete "${group.name}" and its ${expenses.length} expense(s)? This can't be undone.`
-      : `Delete "${group.name}"?`;
-    if (window.confirm(msg)) {
-      dispatch({ type: 'group/delete', id: group.id });
-      navigate('/');
-    }
+    dispatch({ type: 'group/delete', id: group.id });
+    navigate('/');
   }
 
   return (
@@ -101,13 +97,17 @@ export function GroupPage() {
               </ul>
             )}
             <label className="toggle compact">
-              <input
-                type="checkbox"
-                checked={group.simplifyDebts}
-                onChange={(e) =>
-                  dispatch({ type: 'group/update', group: { ...group, simplifyDebts: e.target.checked }, newPeople: [] })
-                }
-              />
+              <span className="mo-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={group.simplifyDebts}
+                  onChange={(e) =>
+                    dispatch({ type: 'group/update', group: { ...group, simplifyDebts: e.target.checked }, newPeople: [] })
+                  }
+                />
+                <span className="mo-switch-knob" aria-hidden="true" />
+              </span>
               <span>Simplify debts</span>
             </label>
           </section>
@@ -126,8 +126,20 @@ export function GroupPage() {
 
           <div className="aside-actions">
             <button type="button" className="btn btn-small" onClick={() => setModal('edit')}>Edit group</button>
-            <button type="button" className="btn btn-small btn-danger" onClick={remove}>Delete group</button>
+            <HoldButton
+              className="btn btn-small btn-danger"
+              hint="Hold to delete the group"
+              aria-describedby={expenses.length ? 'delete-group-note' : undefined}
+              onConfirm={remove}
+            >
+              Delete group
+            </HoldButton>
           </div>
+          {expenses.length > 0 && (
+            <p id="delete-group-note" className="hold-note muted small">
+              Deleting also deletes its {expenses.length} expense(s). This can't be undone.
+            </p>
+          )}
         </aside>
       </div>
 

@@ -6,6 +6,7 @@ import { useCachedModels } from '../components/Settings';
 import { StorageMeter } from '../components/StorageMeter';
 import type { ErrorInfo } from '../lib/errors';
 import { newId } from '../lib/id';
+import { HoldButton } from '../lib/motion/motion';
 import { modelById } from '../lib/models';
 import { parseTranscript, transcriptStore } from '../lib/storage';
 import { formatBytes, formatDuration, plural } from '../lib/time';
@@ -20,7 +21,6 @@ function SourceIcon({ source }: { source: TranscriptMeta['source'] }) {
 
 function Row({ m }: { m: TranscriptMeta }) {
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [title, setTitle] = useState(m.title);
   const input = useRef<HTMLInputElement>(null);
   const renameBtn = useRef<HTMLButtonElement>(null);
@@ -82,26 +82,14 @@ function Row({ m }: { m: TranscriptMeta }) {
           {m.hasAudio && m.audioBytes ? ` · audio ${formatBytes(m.audioBytes)}` : ''}
         </span>
       </div>
-      {confirm ? (
-        <div className="row nowrap" role="group" aria-label={`Delete ${m.title}?`}>
-          <span className="small">Delete?</span>
-          <button type="button" className="btn small danger" onClick={() => void transcriptStore.remove(m.id)} autoFocus>
-            Delete
-          </button>
-          <button type="button" className="btn small ghost" onClick={() => setConfirm(false)}>
-            Keep
-          </button>
-        </div>
-      ) : (
-        <div className="row nowrap">
-          <button ref={renameBtn} type="button" className="btn ghost icon small" onClick={() => setEditing(true)} aria-label={`Rename ${m.title}`} title="Rename">
-            <IconPencil size={16} />
-          </button>
-          <button type="button" className="btn ghost icon small" onClick={() => setConfirm(true)} aria-label={`Delete ${m.title}`} title="Delete">
-            <IconTrash size={16} />
-          </button>
-        </div>
-      )}
+      <div className="row nowrap">
+        <button ref={renameBtn} type="button" className="btn ghost icon small" onClick={() => setEditing(true)} aria-label={`Rename ${m.title}`} title="Rename">
+          <IconPencil size={16} />
+        </button>
+        <HoldButton className="btn ghost icon small" onConfirm={() => void transcriptStore.remove(m.id)} holdMs={900} hint="Hold to delete" aria-label={`Delete ${m.title}`} title="Hold to delete">
+          <IconTrash size={16} />
+        </HoldButton>
+      </div>
     </li>
   );
 }

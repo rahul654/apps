@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { AlertIcon, MusicIcon, RefreshIcon } from './components/Icons';
 import { MiniPlayer } from './components/MiniPlayer';
 import { PlayerPanel } from './components/PlayerPanel';
+import { Reveal, useGlide } from './lib/motion/motion';
+import { useSlow } from './lib/reveal';
 import { CategoryPage } from './pages/CategoryPage';
 import { HomePage } from './pages/HomePage';
 import { retryLibrary, startLibrary, useLibrary, type CatalogSource, type LibraryState } from './store/library';
@@ -41,18 +43,37 @@ function useKeyboard() {
   }, []);
 }
 
+/** The category tabs; the active pill glides to the tab that was picked. */
+function CategoryTabs({ lib, total }: { lib: LibraryState; total: number }) {
+  const { pathname } = useLocation();
+  const glide = useGlide<HTMLElement>(`${pathname}|${total}|${lib.categories.length}`);
+  return (
+    <nav className="tabs mo-glide" aria-label="Categories" ref={glide.rowRef}>
+      <span className="mo-glide-pill" ref={glide.pillRef} aria-hidden="true" />
+      <NavLink to="/" end className="tab">
+        All <span className="tab-count">{total}</span>
+      </NavLink>
+      {lib.categories.map((c) => (
+        <NavLink key={c.id} to={`/c/${c.id}`} className="tab">
+          {c.title} <span className="tab-count">{c.count}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function Skeleton() {
   return (
     <div className="skeleton-list" role="status" aria-label="Loading songs">
-      <div className="sk sk-title" />
-      <div className="sk sk-sub" />
+      <div className="sk mo-skel sk-title" />
+      <div className="sk mo-skel sk-sub" />
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="song sk-card" aria-hidden="true">
-          <div className="sk sk-thumb" />
+          <div className="sk mo-skel sk-thumb" />
           <div className="sk-lines">
-            <div className="sk sk-line w60" />
-            <div className="sk sk-line w40" />
-            <div className="sk sk-graph" />
+            <div className="sk mo-skel sk-line w60" />
+            <div className="sk mo-skel sk-line w40" />
+            <div className="sk mo-skel sk-graph" />
           </div>
         </div>
       ))}
@@ -67,6 +88,7 @@ export default function App() {
   const [miniShown, setMiniShown] = useState(false);
   useEffect(() => void startLibrary(), []);
   useKeyboard();
+  const slowLoad = useSlow(lib.status === 'loading');
   const ready = lib.status === 'ready';
   const total = lib.categories.reduce((n, c) => n + c.count, 0);
 
@@ -80,18 +102,7 @@ export default function App() {
             </span>
             <span className="brand-name">Music Hooks</span>
           </NavLink>
-          {ready && (
-            <nav className="tabs" aria-label="Categories">
-              <NavLink to="/" end className="tab">
-                All <span className="tab-count">{total}</span>
-              </NavLink>
-              {lib.categories.map((c) => (
-                <NavLink key={c.id} to={`/c/${c.id}`} className="tab">
-                  {c.title} <span className="tab-count">{c.count}</span>
-                </NavLink>
-              ))}
-            </nav>
-          )}
+          {ready && <CategoryTabs lib={lib} total={total} />}
         </div>
       </header>
       <div className="layout">
@@ -99,36 +110,37 @@ export default function App() {
           <PlayerPanel />
         </aside>
         <main className="content">
-          {lib.status === 'loading' && <Skeleton />}
-          {lib.status === 'error' && (
-            <div className="banner danger error-card" role="alert">
-              <AlertIcon size={20} />
-              <div className="grow">
-                <h1>Couldn’t load the songs</h1>
-                <p className="break">{lib.error}</p>
+          <Reveal loading={slowLoad} skeleton={<Skeleton />}>
+            {lib.status === 'error' && (
+              <div className="banner danger error-card" role="alert">
+                <AlertIcon size={20} />
+                <div className="grow">
+                  <h1>Couldn’t load the songs</h1>
+                  <p className="break">{lib.error}</p>
+                </div>
+                <button type="button" className="btn secondary" onClick={retryLibrary}>
+                  <RefreshIcon size={16} /> Try again
+                </button>
               </div>
-              <button type="button" className="btn secondary" onClick={retryLibrary}>
-                <RefreshIcon size={16} /> Try again
-              </button>
-            </div>
-          )}
-          {ready && (
-            <Routes>
-              <Route path="/" element={<HomePage lib={lib} />} />
-              <Route path="/c/:categoryId" element={<CategoryPage lib={lib} />} />
-              <Route
-                path="*"
-                element={
-                  <div className="notfound card">
-                    <h1>Page not found</h1>
-                    <NavLink className="btn primary" to="/">
-                      Show all songs
-                    </NavLink>
-                  </div>
-                }
-              />
-            </Routes>
-          )}
+            )}
+            {ready && (
+              <Routes>
+                <Route path="/" element={<HomePage lib={lib} />} />
+                <Route path="/c/:categoryId" element={<CategoryPage lib={lib} />} />
+                <Route
+                  path="*"
+                  element={
+                    <div className="notfound card">
+                      <h1>Page not found</h1>
+                      <NavLink className="btn primary" to="/">
+                        Show all songs
+                      </NavLink>
+                    </div>
+                  }
+                />
+              </Routes>
+            )}
+          </Reveal>
         </main>
       </div>
       <footer className="footer">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CopyButton } from '../components/CopyButton';
+import { HoldButton } from '../lib/motion/motion';
 import { isMobile } from '../lib/device';
 import { formatBytes, formatDuration, formatSpeed } from '../lib/format';
 import { cancelTransfer, disconnect, removeTransfer, resetSession, sendFiles, sendText, useSession, type Transfer } from '../store/session';
@@ -192,7 +193,7 @@ export function SharePage() {
             {s.transfers.map((t) => <TransferRow key={t.id} t={t} />)}
           </ul>
           {!connected && (
-            <button type="button" className="btn ghost small" onClick={() => { resetSession(); navigate('/'); }}>Clear everything</button>
+            <HoldButton className="btn ghost small" hint="Hold to clear received files" onConfirm={() => { resetSession(); navigate('/'); }}>Clear everything</HoldButton>
           )}
         </section>
       )}

@@ -1,21 +1,26 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { HoldButton, useOrigin } from '../lib/motion/motion';
 
 export interface MenuItem {
   label: string;
   onSelect: () => void;
   icon?: ReactNode;
   danger?: boolean;
+  /** Acts only after being held this long (destructive items); a plain click shows `hint`. */
+  holdMs?: number;
+  hint?: string;
 }
 
 /**
  * Accessible menu button: Enter/Space/ArrowDown open it, arrows and Home/End move, Escape or
- * Tab closes it, and focus returns to the button.
+ * Tab closes it, and focus returns to the button. The menu grows out of its button (motion kit).
  */
 export function Menu({ label, items, children, className = 'btn', align = 'end' }: { label: string; items: MenuItem[]; children: ReactNode; className?: string; align?: 'start' | 'end' }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  useOrigin(menu, btn, open);
 
   const focusItem = (i: number) => {
     const els = menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
@@ -73,23 +78,41 @@ export function Menu({ label, items, children, className = 'btn', align = 'end' 
         {children}
       </button>
       {open && (
-        <div ref={menu} id={id} role="menu" aria-label={label} className={`menu ${align}`} onKeyDown={onMenuKey}>
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={it.danger ? 'menu-item danger' : 'menu-item'}
-              onClick={() => {
-                close();
-                it.onSelect();
-              }}
-            >
-              {it.icon}
-              {it.label}
-            </button>
-          ))}
+        <div ref={menu} id={id} role="menu" aria-label={label} className={`menu ${align} mo-pop`} onKeyDown={onMenuKey}>
+          {items.map((it) =>
+            it.holdMs ? (
+              <HoldButton
+                key={it.label}
+                role="menuitem"
+                tabIndex={-1}
+                className={it.danger ? 'menu-item danger' : 'menu-item'}
+                holdMs={it.holdMs}
+                hint={it.hint}
+                onConfirm={() => {
+                  close();
+                  it.onSelect();
+                }}
+              >
+                {it.icon}
+                {it.label}
+              </HoldButton>
+            ) : (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={it.danger ? 'menu-item danger' : 'menu-item'}
+                onClick={() => {
+                  close();
+                  it.onSelect();
+                }}
+              >
+                {it.icon}
+                {it.label}
+              </button>
+            ),
+          )}
         </div>
       )}
     </div>

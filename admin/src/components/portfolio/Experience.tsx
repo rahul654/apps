@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { fieldId, MAX_EXPERIENCE, MAX_POINTS, type ExperienceItem } from '../../lib/portfolio';
 import { addExperience, moveExperience, pathString, removeExperience } from '../../lib/portfolioEdit';
-import { ConfirmDialog } from '../ConfirmDialog';
+import { HoldButton } from '../../lib/motion/motion';
 import { Icon } from '../Icon';
 import { focusSoon, TextField, TextList, type Run } from './fields';
 
@@ -56,10 +55,10 @@ function JobCard({ job, index, count, run, onDelete }: { job: ExperienceItem; in
             <Icon name="down" />
             Down
           </button>
-          <button type="button" className="btn small danger" onClick={onDelete}>
+          <HoldButton className="btn small danger" hint="Hold to delete" onConfirm={onDelete}>
             <Icon name="trash" />
             Delete job
-          </button>
+          </HoldButton>
         </div>
       </fieldset>
     </li>
@@ -68,7 +67,6 @@ function JobCard({ job, index, count, run, onDelete }: { job: ExperienceItem; in
 
 /** The experience timeline, newest first: role, company, period, location, summary and points per job. */
 export function Experience({ items, run }: { items: readonly ExperienceItem[]; run: Run }) {
-  const [toDelete, setToDelete] = useState<number | null>(null);
   const listId = fieldId(pathString(['experience']));
   const full = items.length >= MAX_EXPERIENCE;
   return (
@@ -93,23 +91,18 @@ export function Experience({ items, run }: { items: readonly ExperienceItem[]; r
       ) : (
         <ol className="pf-list pf-projects">
           {items.map((job, i) => (
-            <JobCard key={i} job={job} index={i} count={items.length} run={run} onDelete={() => setToDelete(i)} />
+            <JobCard
+              key={i}
+              job={job}
+              index={i}
+              count={items.length}
+              run={run}
+              onDelete={() => {
+                if (run((c) => removeExperience(c, i))) focusSoon(items.length > 1 ? cardId(Math.min(i, items.length - 2)) : ADD_ID);
+              }}
+            />
           ))}
         </ol>
-      )}
-      {toDelete !== null && items[toDelete] && (
-        <ConfirmDialog
-          title={`Delete “${jobName(items[toDelete], toDelete)}”?`}
-          body="The job is removed from the working copy (nothing is saved until you press Save)."
-          confirmLabel="Delete"
-          danger
-          onConfirm={() => {
-            const i = toDelete;
-            setToDelete(null);
-            if (run((c) => removeExperience(c, i))) focusSoon(items.length > 1 ? cardId(Math.min(i, items.length - 2)) : ADD_ID);
-          }}
-          onClose={() => setToDelete(null)}
-        />
       )}
     </div>
   );

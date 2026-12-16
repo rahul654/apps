@@ -177,13 +177,13 @@ describe('App', () => {
     await waitFor(() => container.querySelectorAll('.hero-socials a').length === 2, 'social icons');
     expect(container.querySelector('h1')!.textContent).toBe('Fix Ture');
     expect(container.querySelector('.hero-headline')!.textContent).toBe('I build fixtures that last.');
-    expect(container.querySelector('.rotating-item.is-current')!.textContent).toBe('Fixture Engineer');
-    expect(container.querySelectorAll('.rotating-item')).toHaveLength(1);
+    expect(container.querySelector('.hero-role')!.textContent).toBe('Fixture Engineer');
+    expect(container.querySelector('.eyebrow, .status-dot')).toBeNull();
     expect([...container.querySelectorAll('.highlight')].map((h) => h.textContent)).toEqual(['7+years of fixtures', '12mocks shipped']);
     expect(text()).toContain('First paragraph.');
     expect(text()).toContain('Second paragraph.');
     expect([...container.querySelectorAll('.job-role')].map((r) => r.textContent)).toEqual(['Lead Fixture', 'Junior Fixture']);
-    expect(container.querySelector('.job-meta')!.textContent).toBe('2020 – present · Testville');
+    expect(container.querySelector('.job-meta')!.textContent).toBe('2020 – present, Testville');
     expect(container.querySelectorAll('.job-meta')).toHaveLength(1);
     expect([...container.querySelectorAll('.job-points li')].map((li) => li.textContent)).toEqual(['Point one']);
     expect([...container.querySelectorAll('.project-title')].map((t) => t.textContent)).toEqual(['Project One', 'Project Two', 'Project Three']);
@@ -216,8 +216,7 @@ describe('App', () => {
     expect(container.querySelector('.highlights')).toBeNull();
     expect(container.querySelector('.timeline')).toBeNull();
     expect(container.querySelector('.contact-email')).toBeNull();
-    expect(container.querySelectorAll('.rotating-item')).toHaveLength(2);
-    expect(container.querySelector('.rotating .sr-only')!.textContent).toBe('One, Two');
+    expect(container.querySelector('.hero-role')!.textContent).toBe('One');
   });
 
   it('Work: one card per project, own image or a generated cover, buttons only for links', async () => {

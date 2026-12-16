@@ -13,7 +13,7 @@ export function HomePage() {
       {s.phase === 'connected' && (
         <Link to="/share" className="card card-link ok-card">
           <strong>Connected{s.peerName ? ` to ${s.peerName}` : ''}</strong>
-          <span className="small muted">Back to sending files →</span>
+          <span className="small muted">Back to sending files</span>
         </Link>
       )}
 

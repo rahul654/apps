@@ -28,7 +28,19 @@ export function AllExpensesPage() {
         actions={<button type="button" className="btn btn-accent" onClick={() => setAdding(true)}>Add an expense</button>}
       />
       <div className="filters">
-        <input type="search" placeholder="Search description, notes or people" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <label className="mo-search">
+          <svg className="mo-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Search expenses"
+            placeholder="Search description, notes or people"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           <option value="payments">💸 Payments only</option>

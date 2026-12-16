@@ -1,0 +1,120 @@
+/*
+ * Motion kit: the small "high-craft" interactions shared by the apps (see README.md here).
+ * Each app keeps its own copy (apps don't import each other's files). Colours come from the
+ * app's own tokens through the --mo-* variables below; override them in the app's stylesheet.
+ */
+:root {
+  --mo-accent: currentColor;
+  --mo-danger: #d93025;
+  --mo-track: rgba(127, 127, 127, 0.25);
+  --mo-skel: rgba(127, 127, 127, 0.14);
+  --mo-skel-shine: rgba(255, 255, 255, 0.45);
+  --mo-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mo-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --mo-fast: 160ms;
+  --mo-med: 260ms;
+}
+
+/* 1. Toggle squash: the knob's leading edge moves first, the trailing edge catches up, so it
+   stretches while it slides and lands round. Markup: <label class="mo-switch"><input type="checkbox"
+   role="switch"><span class="mo-switch-knob" aria-hidden="true"></span></label> */
+.mo-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; cursor: pointer; }
+.mo-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.mo-switch::before { content: ''; position: absolute; inset: 0; border-radius: 999px; background: var(--mo-track); transition: background var(--mo-med) var(--mo-ease-out); }
+.mo-switch:has(input:checked)::before { background: var(--mo-accent); }
+.mo-switch:has(input:focus-visible)::before { outline: 2px solid var(--mo-accent); outline-offset: 2px; }
+.mo-switch:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+.mo-switch-knob {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; right: calc(100% - 19px); border-radius: 999px; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: none;
+  transition: left var(--mo-fast) var(--mo-ease-out), right var(--mo-fast) var(--mo-ease-out) 90ms;
+}
+.mo-switch input:checked ~ .mo-switch-knob {
+  left: calc(100% - 19px); right: 3px;
+  transition: right var(--mo-fast) var(--mo-ease-out), left var(--mo-fast) var(--mo-ease-out) 90ms;
+}
+.mo-switch:active .mo-switch-knob { right: calc(100% - 25px); }
+.mo-switch:active input:checked ~ .mo-switch-knob { left: calc(100% - 25px); right: 3px; }
+
+/* 2. Hold to confirm (HoldButton). The fill grows while held and drains back on early release. */
+.mo-hold { position: relative; overflow: visible; isolation: isolate; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.mo-hold-fill {
+  position: absolute; inset: 0; z-index: -1; background: var(--mo-hold-fill, var(--mo-danger)); opacity: 0.22;
+  transform: scaleX(0); transform-origin: left center; transition: transform 220ms var(--mo-ease-out);
+}
+.mo-hold[data-holding] .mo-hold-fill { transform: scaleX(1); transition: transform var(--mo-hold-ms, 900ms) linear; }
+.mo-hold[data-done] .mo-hold-fill { transform: scaleX(1); opacity: 0.35; transition: none; }
+.mo-hold-hint { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 4px); white-space: nowrap; font-size: 12px; padding: 3px 8px; border-radius: 6px; background: rgba(20, 20, 20, 0.9); color: #fff; opacity: 0; pointer-events: none; transition: opacity var(--mo-fast), transform var(--mo-fast) var(--mo-ease-out); z-index: 5; }
+.mo-hold[data-hint] .mo-hold-hint { opacity: 1; transform: translate(-50%, 0); }
+.mo-hold-clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: -1; pointer-events: none; }
+
+/* 3. Magnetic button (useMagnetic): transforms are set inline; this only smooths the return. */
+.mo-magnetic, .mo-magnetic [data-mo-label] { transition: transform 300ms var(--mo-ease-spring); will-change: transform; }
+.mo-magnetic[data-mo-active], .mo-magnetic[data-mo-active] [data-mo-label] { transition: transform 90ms linear; }
+.mo-magnetic [data-mo-label] { display: inline-block; }
+
+/* 4. Tab pill glide (useGlide): the indicator's leading edge moves first, the trailing edge catches up. */
+.mo-glide { position: relative; isolation: isolate; }
+.mo-glide-pill { position: absolute; z-index: -1; pointer-events: none; border-radius: inherit; background: var(--mo-pill, rgba(127, 127, 127, 0.18)); opacity: 0; }
+.mo-glide-pill[data-ready] { opacity: 1; }
+.mo-glide-pill[data-dir='right'] { transition: right 200ms var(--mo-ease-out), left 200ms var(--mo-ease-out) 70ms, top 200ms, bottom 200ms; }
+.mo-glide-pill[data-dir='left'] { transition: left 200ms var(--mo-ease-out), right 200ms var(--mo-ease-out) 70ms, top 200ms, bottom 200ms; }
+
+/* 5. Skeleton handoff: the shimmer band sweeps across, and the same sweep reveals the content. */
+.mo-skel { background: var(--mo-skel); border-radius: 6px; position: relative; overflow: hidden; }
+.mo-skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, var(--mo-skel-shine), transparent); animation: mo-shimmer 1.2s ease-in-out infinite; }
+@keyframes mo-shimmer { to { transform: translateX(100%); } }
+/* The mask is set only inside the keyframes (fill "backwards"), so once the sweep ends nothing is
+   masked: popups and focus rings inside the content are never clipped afterwards. */
+.mo-reveal { animation: mo-reveal 520ms var(--mo-ease-out) backwards; }
+@keyframes mo-reveal {
+  from { -webkit-mask-image: linear-gradient(90deg, #000 40%, rgba(0, 0, 0, 0.15) 50%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, rgba(0, 0, 0, 0.15) 50%, transparent 60%); -webkit-mask-size: 300% 100%; mask-size: 300% 100%; -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-image: linear-gradient(90deg, #000 40%, rgba(0, 0, 0, 0.15) 50%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, rgba(0, 0, 0, 0.15) 50%, transparent 60%); -webkit-mask-size: 300% 100%; mask-size: 300% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+
+/* 6. Button to progress (ProgressButton): the button collapses into the bar, then turns back. */
+.mo-pbtn-wrap { display: inline-grid; align-items: center; }
+.mo-pbtn { position: relative; overflow: hidden; transition: height var(--mo-med) var(--mo-ease-out), padding var(--mo-med) var(--mo-ease-out), border-radius var(--mo-med), background-color var(--mo-med), color var(--mo-fast); }
+.mo-pbtn-label { display: inline-flex; align-items: center; gap: inherit; transition: opacity var(--mo-fast), transform var(--mo-fast) var(--mo-ease-out); }
+.mo-pbtn[data-busy] { height: 8px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 999px; background: var(--mo-track); color: transparent; cursor: progress; }
+.mo-pbtn[data-busy] .mo-pbtn-label { opacity: 0; transform: scale(0.9); }
+.mo-pbtn-bar { position: absolute; inset: 0; transform-origin: left center; background: var(--mo-pbtn-bar, var(--mo-accent)); transform: scaleX(var(--mo-p, 0)); opacity: 0; transition: transform 200ms var(--mo-ease-out), opacity var(--mo-fast); }
+.mo-pbtn[data-busy] .mo-pbtn-bar { opacity: 1; }
+.mo-pbtn[data-busy][data-indeterminate] .mo-pbtn-bar { transform: none; width: 35%; animation: mo-indeterminate 1.1s ease-in-out infinite; }
+@keyframes mo-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+/* 7. Origin-aware menu (useOrigin): grows from the trigger, not from nowhere. */
+.mo-pop { animation: mo-pop 180ms var(--mo-ease-out) both; }
+@keyframes mo-pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* 8. Search expand: the icon unrolls into the field and slides aside.
+   Markup: <label class="mo-search"><SearchIcon class="mo-search-icon"/><input placeholder="Search…"></label> */
+.mo-search { position: relative; display: inline-flex; align-items: center; }
+.mo-search-icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; transition: left var(--mo-med) var(--mo-ease-out), transform var(--mo-med) var(--mo-ease-out); }
+.mo-search input { width: var(--mo-search-closed, 34px); padding-left: 30px !important; cursor: pointer; transition: width var(--mo-med) var(--mo-ease-out), background-color var(--mo-fast); }
+.mo-search input::placeholder { opacity: 0; transition: opacity var(--mo-fast); }
+.mo-search:focus-within input, .mo-search input:not(:placeholder-shown) { width: var(--mo-search-open, 220px); cursor: text; }
+.mo-search:focus-within input::placeholder { opacity: 1; transition-delay: 120ms; }
+.mo-search:focus-within .mo-search-icon, .mo-search:has(input:not(:placeholder-shown)) .mo-search-icon { left: 10px; transform: translate(0, -50%); }
+
+/* 9. Velocity tilt (RangeBubble): the value bubble swings with drag speed. */
+.mo-range { position: relative; display: block; }
+.mo-range input[type='range'] { width: 100%; }
+.mo-range-bubble {
+  position: absolute; bottom: calc(100% + 4px); left: var(--mo-pos, 0%); transform: translateX(-50%) rotate(var(--mo-tilt, 0deg)); transform-origin: 50% 130%;
+  padding: 2px 7px; border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; background: rgba(20, 20, 20, 0.9); color: #fff; pointer-events: none;
+  opacity: 0; transition: opacity var(--mo-fast), transform 380ms var(--mo-ease-spring);
+}
+.mo-range-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 4px solid transparent; border-top-color: rgba(20, 20, 20, 0.9); }
+.mo-range:hover .mo-range-bubble, .mo-range:focus-within .mo-range-bubble, .mo-range[data-dragging] .mo-range-bubble { opacity: 1; }
+.mo-range[data-dragging] .mo-range-bubble { transition: opacity var(--mo-fast), transform 90ms linear; }
+
+/* Visually hidden, still read by screen readers. */
+.mo-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Reduce motion: no movement; state changes still show (fills and colours), just without travel. */
+@media (prefers-reduced-motion: reduce) {
+  .mo-switch-knob, .mo-switch input:checked ~ .mo-switch-knob, .mo-glide-pill, .mo-pbtn, .mo-pbtn-label, .mo-search input, .mo-search-icon, .mo-range-bubble, .mo-magnetic, .mo-magnetic [data-mo-label] { transition: none !important; }
+  .mo-reveal, .mo-pop, .mo-skel::after, .mo-pbtn[data-busy][data-indeterminate] .mo-pbtn-bar { animation: none !important; }
+  .mo-range-bubble { --mo-tilt: 0deg !important; }
+}

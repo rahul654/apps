@@ -4,9 +4,9 @@ import { setFullSong } from '../store/player';
 export function FullSongSwitch({ videoId, name, on, label }: { videoId: string; name: string; on: boolean; label?: string }) {
   return (
     <label className="switch">
-      <input type="checkbox" role="switch" checked={on} aria-label={label ?? `Full song: ${name}`} onChange={(e) => setFullSong(videoId, e.currentTarget.checked)} />
-      <span className="switch-track" aria-hidden="true">
-        <span className="switch-thumb" />
+      <span className="mo-switch">
+        <input type="checkbox" role="switch" checked={on} aria-label={label ?? `Full song: ${name}`} onChange={(e) => setFullSong(videoId, e.currentTarget.checked)} />
+        <span className="mo-switch-knob" aria-hidden="true" />
       </span>
       <span className="switch-label">Full song</span>
     </label>

@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { demoData } from '../lib/demo';
 import { CURRENCIES } from '../lib/money';
+import { HoldButton } from '../lib/motion/motion';
 import { emptyData, parseData } from '../lib/storage';
 import { useApp } from '../store/AppStore';
-import { ME } from '../types';
+import { ME, type AppData } from '../types';
 
 export function SettingsPage() {
   const { data, dispatch, person } = useApp();
@@ -12,6 +13,7 @@ export function SettingsPage() {
   const [name, setName] = useState(me?.name ?? '');
   const [email, setEmail] = useState(me?.email ?? '');
   const [message, setMessage] = useState('');
+  const [pendingBackup, setPendingBackup] = useState<AppData | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const sizeKb = (new Blob([JSON.stringify(data)]).size / 1024).toFixed(1);
@@ -37,10 +39,15 @@ export function SettingsPage() {
       setMessage("That file isn't a valid Splitwise backup.");
       return;
     }
-    if (window.confirm('Replace all current data with this backup?')) {
-      dispatch({ type: 'data/replace', data: parsed, message: 'You imported a backup.' });
-      setMessage('Backup imported.');
-    }
+    setMessage('');
+    setPendingBackup(parsed);
+  }
+
+  function applyBackup() {
+    if (!pendingBackup) return;
+    dispatch({ type: 'data/replace', data: pendingBackup, message: 'You imported a backup.' });
+    setPendingBackup(null);
+    setMessage('Backup imported.');
   }
 
   return (
@@ -97,31 +104,47 @@ export function SettingsPage() {
               }}
             />
           </div>
+          {pendingBackup && (
+            <div className="hold-confirm" role="group" aria-labelledby="backup-note">
+              <p id="backup-note" className="small">Replace all current data with this backup?</p>
+              <div className="button-row">
+                <HoldButton className="btn btn-danger" holdMs={1500} hint="Hold to replace all data" onConfirm={applyBackup}>
+                  Replace with backup
+                </HoldButton>
+                <button type="button" className="btn" onClick={() => setPendingBackup(null)}>Cancel</button>
+              </div>
+            </div>
+          )}
           <div className="button-row">
-            <button
-              type="button"
+            <HoldButton
               className="btn"
-              onClick={() => {
-                if (window.confirm('Replace all current data with demo data?'))
-                  dispatch({ type: 'data/replace', data: demoData(data.settings.currency), message: 'You loaded the demo data.' });
-              }}
+              holdMs={1500}
+              hint="Hold to replace all data with demo data"
+              aria-describedby="bulk-note"
+              onConfirm={() =>
+                dispatch({ type: 'data/replace', data: demoData(data.settings.currency), message: 'You loaded the demo data.' })
+              }
             >
               Load demo data
-            </button>
-            <button
-              type="button"
+            </HoldButton>
+            <HoldButton
               className="btn btn-danger"
-              onClick={() => {
-                if (window.confirm('Delete all friends, groups and expenses? This cannot be undone.')) {
-                  dispatch({ type: 'data/replace', data: emptyData(), message: 'You reset all data.' });
-                  setName('You');
-                  setEmail('');
-                }
+              holdMs={1500}
+              hint="Hold to delete everything"
+              aria-describedby="bulk-note"
+              onConfirm={() => {
+                dispatch({ type: 'data/replace', data: emptyData(), message: 'You reset all data.' });
+                setName('You');
+                setEmail('');
               }}
             >
               Reset all data
-            </button>
+            </HoldButton>
           </div>
+          <p id="bulk-note" className="muted small">
+            Demo data replaces everything here; reset deletes all friends, groups and expenses. Neither can be undone, so
+            hold the button to confirm.
+          </p>
         </section>
         {message && <p className="hint" role="status">{message}</p>}
       </div>

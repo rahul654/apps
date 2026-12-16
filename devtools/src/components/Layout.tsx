@@ -107,10 +107,14 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className="shell">
         <aside id="sidebar" className={`sidebar ${open ? 'open' : ''}`} aria-label="Tools">
-          <div className="search">
+          <div className="search mo-search">
             <label htmlFor="tool-search" className="sr-only">
               Search tools
             </label>
+            <svg {...svgProps} width={16} height={16} className="mo-search-icon">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
             <input
               ref={searchRef}
               id="tool-search"

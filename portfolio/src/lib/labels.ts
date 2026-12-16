@@ -113,7 +113,7 @@ export function hueFor(text: string): number {
   return (h >>> 0) % 360;
 }
 
-/** The parts of an experience item's meta line that are set: "2021 – present · Mumbai, India". */
+/** The parts of an experience item's meta line that are set: "2021 – present, Mumbai, India". */
 export function experienceMeta(item: { period: string; location: string }): string {
-  return [item.period.trim(), item.location.trim()].filter(Boolean).join(' · ');
+  return [item.period.trim(), item.location.trim()].filter(Boolean).join(', ');
 }

@@ -35,6 +35,12 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --topbar-h: 56px;
+  /* Motion kit colours (src/lib/motion/motion.css) from the app's tokens. */
+  --mo-accent: var(--accent);
+  --mo-danger: var(--err);
+  --mo-track: var(--border-strong);
+  --mo-pill: var(--surface);
+  --mo-skel: var(--surface-2);
   color-scheme: light;
   font-family: var(--font);
   font-size: 15px;
@@ -76,6 +82,7 @@
     --j-num: #fcd34d;
     --j-bool: #d8b4fe;
     --shadow: none;
+    --mo-skel-shine: rgba(255, 255, 255, 0.08);
     color-scheme: dark;
   }
 }
@@ -110,6 +117,7 @@
   --j-num: #fcd34d;
   --j-bool: #d8b4fe;
   --shadow: none;
+  --mo-skel-shine: rgba(255, 255, 255, 0.08);
   color-scheme: dark;
 }
 
@@ -315,6 +323,17 @@ code {
 }
 .search input {
   padding-right: 32px;
+}
+.search.mo-search {
+  --mo-search-closed: 100%;
+  --mo-search-open: 100%;
+  display: flex;
+}
+.search.mo-search input {
+  cursor: text;
+}
+.mo-search-icon {
+  color: var(--muted);
 }
 .search-kbd {
   position: absolute;
@@ -617,6 +636,13 @@ code {
   color: var(--accent-text);
   border-bottom-color: var(--accent);
 }
+.subtabs.mo-glide .subtab.active {
+  border-bottom-color: transparent;
+}
+.subtabs .mo-glide-pill {
+  background: transparent;
+  border-bottom: 2px solid var(--accent);
+}
 
 .card {
   display: flex;
@@ -785,6 +811,10 @@ select {
   height: 17px;
   margin: 0;
 }
+.checkbox .mo-switch input {
+  width: auto;
+  height: auto;
+}
 
 .segmented-field {
   margin: 0;
@@ -820,6 +850,16 @@ select {
 .segmented label.active {
   background: var(--surface);
   color: var(--accent-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.segmented.mo-glide label {
+  transition: color var(--mo-med) var(--mo-ease-out);
+}
+.segmented.mo-glide label.active {
+  background: transparent;
+  box-shadow: none;
+}
+.segmented .mo-glide-pill {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .segmented input {

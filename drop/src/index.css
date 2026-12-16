@@ -151,3 +151,14 @@ details summary { cursor: pointer; color: var(--accent); }
   .card { padding: 14px; }
 }
 .pre { white-space: pre-wrap; margin: 6px 0; }
+
+/* Motion kit (lib/motion/motion.css): colours from this app's tokens, light and dark. */
+:root {
+  --mo-accent: var(--accent);
+  --mo-danger: var(--err);
+  --mo-track: var(--surface-2);
+  --mo-pill: var(--accent-soft);
+  --mo-skel: var(--surface-2);
+}
+/* Button to progress: the bar replaces the button's own fill; busy is not "disabled-looking". */
+.btn.mo-pbtn[data-busy] { background: var(--mo-track); border-color: transparent; opacity: 1; cursor: progress; }

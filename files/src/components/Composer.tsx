@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
+import { ProgressButton } from '../lib/motion/motion';
 import { createStore, useStore } from '../store/createStore';
 import { addText } from '../store/library';
 import { toast } from '../store/toasts';
@@ -89,9 +90,9 @@ export function Composer() {
           </span>
         )}
       </div>
-      <button type="button" className="btn primary send" onClick={send} disabled={busy || !text.trim() || tooLong} title="Send (Ctrl+Enter)">
-        {busy ? 'Saving…' : 'Send'}
-      </button>
+      <ProgressButton className="btn primary send" onClick={send} busy={busy} progress={null} busyLabel="Saving" disabled={!text.trim() || tooLong} title="Send (Ctrl+Enter)">
+        Send
+      </ProgressButton>
     </div>
   );
 }

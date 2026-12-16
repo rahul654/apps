@@ -26,6 +26,13 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.05);
   --focus: 0 0 0 3px rgba(14, 116, 144, 0.45);
+  /* Motion kit colours (src/lib/motion/motion.css); they follow the tokens above in both themes. */
+  --mo-accent: var(--accent);
+  --mo-danger: var(--error);
+  --mo-track: var(--border);
+  --mo-pill: var(--accent);
+  --mo-skel: var(--hover);
+  --mo-skel-shine: rgba(255, 255, 255, 0.6);
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 15px;
@@ -63,6 +70,12 @@
     --active-border: #8c7a2a;
     --shadow: none;
     --focus: 0 0 0 3px rgba(79, 195, 220, 0.5);
+    --mo-accent: var(--accent);
+    --mo-danger: var(--error);
+    --mo-track: var(--border);
+    --mo-pill: var(--accent);
+    --mo-skel: var(--hover);
+    --mo-skel-shine: rgba(255, 255, 255, 0.08);
     color-scheme: dark;
   }
 }
@@ -93,6 +106,12 @@
   --active-border: #8c7a2a;
   --shadow: none;
   --focus: 0 0 0 3px rgba(79, 195, 220, 0.5);
+  --mo-accent: var(--accent);
+  --mo-danger: var(--error);
+  --mo-track: var(--border);
+  --mo-pill: var(--accent);
+  --mo-skel: var(--hover);
+  --mo-skel-shine: rgba(255, 255, 255, 0.08);
   color-scheme: dark;
 }
 
@@ -242,6 +261,19 @@ fieldset:disabled .seg-opt, fieldset:disabled .model-card { opacity: 0.6; cursor
 .live-list li { display: flex; gap: 10px; overflow-wrap: anywhere; }
 .live-list .ts { flex: none; width: 52px; color: var(--muted); font-size: 0.82rem; padding-top: 2px; }
 .live-list .partial { color: var(--muted); font-style: italic; }
+
+/* ---------- Motion kit (src/lib/motion) ---------- */
+/* Input tabs: the underline glides instead of the active tab drawing its own. */
+.tabs.mo-glide .mo-glide-pill { background: transparent; border-bottom: 3px solid var(--accent); border-radius: 0 !important; }
+.tabs.mo-glide .tab.active { border-bottom-color: transparent; }
+/* Segmented controls: the accent pill glides; the options themselves are see-through. */
+.segmented.mo-glide { background: var(--card); }
+.segmented.mo-glide .seg-opt span { background: transparent; }
+.segmented.mo-glide .seg-opt:not(.on):hover span { background: var(--hover); }
+fieldset:disabled .segmented .mo-glide-pill[data-ready] { opacity: 0.6; }
+/* Transcribe button turning into the run's progress bar (.btn's own transition would replace the kit's). */
+.btn.mo-pbtn { transition: background-color var(--mo-med), border-color 0.12s, height var(--mo-med) var(--mo-ease-out), padding var(--mo-med) var(--mo-ease-out), border-radius var(--mo-med), color var(--mo-fast); }
+.btn.mo-pbtn[data-busy] { background: var(--mo-track); border-color: transparent; color: transparent; opacity: 1; }
 
 /* ---------- Transcript editor ---------- */
 .back-link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9rem; align-self: flex-start; }
