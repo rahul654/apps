@@ -4,7 +4,7 @@
 // Every other file under this folder is AES-256-GCM: 12-byte IV, then ciphertext + tag, with the
 // file's path as additional data. The key never leaves memory: the page (boot.js) sends it after
 // the site's password gate gave it, and when this worker restarts it asks an open page again.
-const PLAIN = new Set(["privacy.html","apiclient-proxy.mjs","install-launcher.sh","export-from-postman.mjs","import-to-postman.mjs"]);
+const PLAIN = new Set(["privacy.html","apiclient-proxy.mjs","install-launcher.sh","export-from-postman.mjs","import-to-postman.mjs","pocket-terminal.apk","android-proxy.sh","node-android.txt","node-android-arm64.gz"]);
 const BASE = new URL('./', self.location).pathname;
 const encoder = new TextEncoder();
 let keyPromise = null;
