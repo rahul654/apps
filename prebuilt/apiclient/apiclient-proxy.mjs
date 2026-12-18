@@ -23,7 +23,7 @@ import https from 'node:https';
 import zlib from 'node:zlib';
 import { URL } from 'node:url';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0'; // 1.2.0: honours followRedirects: false
 const MAX_BODY = 50 * 1024 * 1024;
 const MAX_REDIRECTS = 10;
 
@@ -154,6 +154,8 @@ const round = (n) => Math.round(n * 100) / 100;
 
 export async function forward(payload) {
   let { method = 'GET', url, headers = [], body } = payload;
+  // Postman's protocolProfileBehavior.followRedirects: false returns the 3xx itself (with its Set-Cookie).
+  const follow = payload.followRedirects !== false;
   method = String(method).toUpperCase();
   let bodyBuf = body ? Buffer.from(body, 'base64') : null;
   const hdrs = {};
@@ -172,7 +174,7 @@ export async function forward(payload) {
     for (const k of Object.keys(total)) total[k] = round(total[k] + r.timings[k]);
     const code = r.res.statusCode;
     const loc = r.res.headers.location;
-    if (loc && [301, 302, 303, 307, 308].includes(code) && n < MAX_REDIRECTS) {
+    if (follow && loc && [301, 302, 303, 307, 308].includes(code) && n < MAX_REDIRECTS) {
       redirects.push({ status: code, url });
       url = new URL(loc, url).toString();
       if (code === 303 || ((code === 301 || code === 302) && method === 'POST')) {
