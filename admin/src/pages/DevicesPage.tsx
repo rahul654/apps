@@ -13,7 +13,9 @@ import {
   describeError,
   deviceErrorText,
   devices,
+  deleteMany,
   downloadFromDevice,
+  downloadZip,
   keepInDrive,
   KEPT_ROOT,
   kickDevice,
@@ -268,7 +270,7 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
   const [roots, setRoots] = useState<Roots | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | { kind: 'mkdir' } | { kind: 'rename'; item: Item } | { kind: 'delete-folder'; item: Item } | { kind: 'replace'; files: File[]; existing: string[] }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'mkdir' } | { kind: 'rename'; item: Item } | { kind: 'delete-folder'; item: Item } | { kind: 'delete-many'; items: Item[] } | { kind: 'replace'; files: File[]; existing: string[] }>(null);
   const [sortValue, setSortValue] = useState<SortValue>('name-asc');
   const [filterText, setFilterText] = useState('');
   const [filter, setFilter] = useState('');
@@ -406,6 +408,30 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
     }
   };
 
+  const pickedItems = listing ? listing.items.filter((i) => picked.has(i.name)) : [];
+  const pickedPaths = () => (listing ? pickedItems.map((i) => joinPath(listing.path, i.name, sep)) : []);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const zipping = (where: string) => st.transfers.some((t) => t.zip && t.device === device.id && t.where === where && (t.stage === 'to-drive' || t.stage === 'from-drive'));
+  const zipLabel = (items: Item[]) => (items.length === 1 ? `${items[0].name}.zip` : `${items.length} items.zip`);
+
+  /** Deletes the picked items one by one (folders with everything inside), then says how it went and reloads. */
+  const deletePicked = async (items: Item[]) => {
+    if (!listing || !items.length || bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      const { deleted, failed } = await deleteMany(
+        device,
+        items.map((i) => ({ path: joinPath(listing.path, i.name, sep), name: i.name, dir: i.dir })),
+      );
+      const failText = failed.length ? `${failed.length} failed: ${failed.slice(0, 3).map((f) => `${f.name} (${f.error})`).join('; ')}${failed.length > 3 ? '; …' : ''}` : '';
+      flash({ kind: failed.length ? 'error' : 'ok', text: [`Deleted ${deleted}`, failText].filter(Boolean).join(', ') + '.' });
+      setPicked(new Set());
+      await load(listing.path, offset);
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   const downloading = (p: string) => st.transfers.some((t) => t.kind === 'download' && t.device === device.id && t.where === p && (t.stage === 'to-drive' || t.stage === 'from-drive'));
 
   return (
@@ -509,19 +535,6 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
             <Icon name="search" size={16} className="input-icon" />
             <input className="input small" type="search" placeholder="Filter by name" aria-label="Filter by name" value={filterText} onChange={(e) => setFilterText(e.target.value)} />
           </span>
-          {keep && (
-            <ProgressButton
-              className="btn small primary"
-              busy={keeping}
-              progress={null}
-              busyLabel="Starting the Drive copy"
-              disabled={!usable || picked.size === 0}
-              onClick={() => listing && void startKeep([...picked].map((n) => joinPath(listing.path, n, sep)))}
-            >
-              <Icon name="save" />
-              Save selected to Drive{picked.size ? ` (${picked.size})` : ''}
-            </ProgressButton>
-          )}
         </div>
       )}
 
@@ -635,6 +648,20 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
                       <Icon name="download" />
                     </ProgressButton>
                   )}
+                  {item.dir && (
+                    <ProgressButton
+                      className="btn small icon"
+                      busy={keep ? keeping : zipping(full)}
+                      progress={null}
+                      busyLabel={keep ? 'Starting the Drive copy' : 'Zipping'}
+                      disabled={!usable}
+                      aria-label={keep ? `Save folder ${item.name} to Drive` : `Download folder ${item.name} (.zip)`}
+                      title={keep ? 'Save to Drive' : 'Download (.zip)'}
+                      onClick={() => void (keep ? startKeep([full]) : downloadZip(device, [full], `${item.name}.zip`))}
+                    >
+                      <Icon name={keep ? 'save' : 'download'} />
+                    </ProgressButton>
+                  )}
                   <button type="button" className="btn small icon ghost" disabled={!usable} aria-label={`Rename ${item.name}`} title="Rename" onClick={() => setDialog({ kind: 'rename', item })}>
                     <Icon name="pencil" />
                   </button>
@@ -659,6 +686,58 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
             );
           })}
         </ul>
+          {listing && pickedItems.length > 0 && (
+            <div className="sel-bar" role="region" aria-label="Selected items">
+              <span className="small sel-count">{pickedItems.length} selected</span>
+              {keep ? (
+                <ProgressButton
+                  className="btn small primary"
+                  busy={keeping}
+                  progress={null}
+                  busyLabel="Starting the Drive copy"
+                  disabled={!usable || bulkDeleting}
+                  onClick={() => void startKeep(pickedPaths())}
+                >
+                  <Icon name="save" />
+                  Save selected to Drive
+                </ProgressButton>
+              ) : (
+                <ProgressButton
+                  className="btn small primary"
+                  busy={false}
+                  disabled={!usable || bulkDeleting}
+                  onClick={() => {
+                    void downloadZip(device, pickedPaths(), zipLabel(pickedItems));
+                    setPicked(new Set());
+                  }}
+                >
+                  <Icon name="download" />
+                  Download selected (.zip)
+                </ProgressButton>
+              )}
+              {pickedItems.some((i) => i.dir) ? (
+                <ProgressButton
+                  className="btn small danger"
+                  busy={bulkDeleting}
+                  progress={null}
+                  busyLabel="Deleting"
+                  disabled={!usable}
+                  onClick={() => setDialog({ kind: 'delete-many', items: pickedItems })}
+                >
+                  <Icon name="trash" />
+                  Delete selected
+                </ProgressButton>
+              ) : (
+                <HoldButton className="btn small danger" holdMs={1200} disabled={!usable || bulkDeleting} hint={`Hold to delete ${pickedItems.length === 1 ? 'it' : `all ${pickedItems.length}`}`} onConfirm={() => void deletePicked(pickedItems)}>
+                  {bulkDeleting ? <span className="spinner" aria-hidden="true" /> : <Icon name="trash" />}
+                  {bulkDeleting ? 'Deleting…' : 'Delete selected'}
+                </HoldButton>
+              )}
+              <button type="button" className="btn small ghost" onClick={() => setPicked(new Set())}>
+                Clear
+              </button>
+            </div>
+          )}
           {listing && listing.total > PAGE_SIZE && (
             <div className="row between fb-pager">
               <button type="button" className="btn small" disabled={loading || listing.offset === 0} onClick={() => setOffset(Math.max(0, listing.offset - PAGE_SIZE))}>
@@ -721,6 +800,47 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
                   const item = dialog.item;
                   setDialog(null);
                   void runOp(() => request(device.id, 'delete', { path: joinPath(listing.path, item.name, sep), recursive: true }), `Deleted the folder ${item.name}.`);
+                }}
+              >
+                <Icon name="trash" />
+                Hold to delete all
+              </HoldButton>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {dialog?.kind === 'delete-many' && (
+        <Modal title="Delete selected items" onClose={() => setDialog(null)} initialFocus=".btn.ghost">
+          <div className="confirm">
+            <span className="confirm-icon danger" aria-hidden="true">
+              <Icon name="alert" />
+            </span>
+            <h2>Delete {dialog.items.length === 1 ? '1 item' : `${dialog.items.length} items`}?</h2>
+            <p className="muted">
+              {(() => {
+                const folders = dialog.items.filter((i) => i.dir).length;
+                const files = dialog.items.length - folders;
+                return (
+                  <>
+                    {folders === 1 ? '1 folder' : `${folders} folders`}
+                    {files ? ` and ${files === 1 ? '1 file' : `${files} files`}` : ''}, <strong>folders with everything inside</strong>, are deleted on {device.name}. They don’t go to the Recycle Bin / Trash and can’t be undone.
+                  </>
+                );
+              })()}
+            </p>
+            <p className="tiny muted break">{dialog.items.map((i) => i.name).join(', ')}</p>
+            <div className="row end">
+              <button type="button" className="btn ghost" onClick={() => setDialog(null)}>
+                Cancel
+              </button>
+              <HoldButton
+                className="btn danger solid"
+                holdMs={1500}
+                hint="Hold to delete everything selected"
+                onConfirm={() => {
+                  const items = dialog.items;
+                  setDialog(null);
+                  void deletePicked(items);
                 }}
               >
                 <Icon name="trash" />
@@ -949,7 +1069,16 @@ function TransferList() {
       <ul className="tx-list">
         {transfers.map((t) => {
           const download = t.kind === 'download';
-          const stageText = download && t.stage === 'to-drive' ? 'The device is uploading it to Drive (encrypted)' : STAGE_TEXT[t.stage];
+          const stageText =
+            download && t.stage === 'to-drive'
+              ? t.zip
+                ? t.phase === 'uploading'
+                  ? 'Uploading to Drive'
+                  : 'Zipping on the laptop…'
+                : 'The device is uploading it to Drive (encrypted)'
+              : t.zip && t.stage === 'from-drive'
+                ? 'Downloading'
+                : STAGE_TEXT[t.stage];
           const p = t.total > 0 ? t.done / t.total : t.stage === 'done' ? 1 : 0;
           const active = t.stage === 'to-drive' || t.stage === 'from-drive' || t.stage === 'to-device';
           const cancellable = t.stage === 'queued' || (t.stage === 'to-drive' && !download) || t.stage === 'from-drive';
@@ -959,7 +1088,8 @@ function TransferList() {
               <div className="tx-main">
                 <span className="ellipsis tx-name">{t.name}</span>
                 <span className="tiny muted">
-                  {download ? 'from' : 'to'} {t.deviceName} · {formatBytes(t.size)} · {stageText}
+                  {download ? 'from' : 'to'} {t.deviceName}
+                  {t.size > 0 && ` · ${formatBytes(t.size)}`} · {stageText}
                   {active && t.total > 0 && ` · ${Math.round(p * 100)}%`}
                 </span>
                 {active && (
@@ -967,6 +1097,7 @@ function TransferList() {
                     <span style={{ width: `${Math.round(p * 100)}%` }} />
                   </span>
                 )}
+                {t.note && <span className="tiny warn-text">{t.note}</span>}
                 {t.error && <span className="tiny error-text">{t.error}</span>}
               </div>
               {cancellable && (

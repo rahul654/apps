@@ -45,6 +45,11 @@ export type Transfer = {
   name: string;
   size: number;
   stage: TransferStage;
+  /** A zip download: what the laptop is doing while stage is 'to-drive'. */
+  zip?: boolean;
+  phase?: 'zipping' | 'uploading';
+  /** A remark kept after the transfer, e.g. skipped files. */
+  note?: string;
   done: number;
   total: number;
   error?: string;
@@ -106,6 +111,7 @@ const DEVICE_MESSAGES: Record<string, string> = {
   auth: 'The hub didn’t accept your login. Log out and log in again.',
   'bad-reply': 'The hub sent something this page doesn’t understand.',
   'unknown-device': 'That device isn’t joined any more.',
+  'too-large': 'Over 2 GB — use Save to Drive.',
 };
 
 export class DeviceError extends Error {
@@ -168,7 +174,8 @@ export function parseDevices(v: unknown): Device[] {
 
 // --------------------------------------------------------------------------------- connection
 
-type Pending = { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void; timer?: ReturnType<typeof setTimeout> };
+type ProgressFn = (done: number, total: number, phase?: string) => void;
+type Pending = { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void; onProgress?: ProgressFn; timer?: ReturnType<typeof setTimeout> };
 
 let ws: WebSocket | null = null;
 let generation = 0;
@@ -336,7 +343,7 @@ async function connect() {
         const p = typeof msg.id === 'number' ? pending.get(msg.id) : undefined;
         if (!p) return;
         if (msg.t === 'progress') {
-          if (typeof msg.done === 'number' && typeof msg.total === 'number') p.onProgress?.(msg.done, msg.total);
+          if (typeof msg.done === 'number' && typeof msg.total === 'number') p.onProgress?.(msg.done, msg.total, typeof msg.phase === 'string' ? msg.phase : undefined);
           return;
         }
         pending.delete(msg.id as number);
@@ -384,7 +391,7 @@ function sendJson(msg: Record<string, unknown>): boolean {
 }
 
 /** Sends one message that gets a {t:'res', id} answer. timeoutMs 0 = no timeout (transfers). */
-function ask(msg: Record<string, unknown>, timeoutMs: number, onProgress?: (done: number, total: number) => void): Promise<Record<string, unknown>> {
+function ask(msg: Record<string, unknown>, timeoutMs: number, onProgress?: ProgressFn): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const id = nextId++;
     if (!sendJson({ ...msg, id })) return reject(new DeviceError('disconnected'));
@@ -399,7 +406,7 @@ function ask(msg: Record<string, unknown>, timeoutMs: number, onProgress?: (done
 }
 
 /** One op on a device (list, roots, mkdir, rename, delete, …) through the hub. */
-export function request<T = Record<string, unknown>>(device: string, op: string, args: Record<string, unknown>, opts: { onProgress?: (done: number, total: number) => void; timeoutMs?: number } = {}): Promise<T> {
+export function request<T = Record<string, unknown>>(device: string, op: string, args: Record<string, unknown>, opts: { onProgress?: ProgressFn; timeoutMs?: number } = {}): Promise<T> {
   return ask({ t: 'req', device, op, args }, opts.timeoutMs ?? REQUEST_TIMEOUT_MS, opts.onProgress) as Promise<T>;
 }
 
@@ -515,14 +522,19 @@ function stageOf(id: number): TransferStage | undefined {
   return devices.get().transfers.find((t) => t.id === id)?.stage;
 }
 
-/** Progress repaints at most ~8 times a second per transfer. */
+/** Progress repaints at most ~8 times a second per transfer (a phase change always repaints). */
 function throttled(id: number) {
   let last = 0;
-  return (done: number, total: number) => {
+  let lastPhase: string | undefined;
+  return (done: number, total: number, phase?: string) => {
     const now = Date.now();
-    if (done < total && now - last < 120) return;
+    const phaseChanged = phase !== lastPhase;
+    if (!phaseChanged && done < total && now - last < 120) return;
     last = now;
-    updateTransfer(id, { done, total });
+    lastPhase = phase;
+    const p: Partial<Transfer> = { done, total };
+    if (phase === 'zipping' || phase === 'uploading') p.phase = phase;
+    updateTransfer(id, p);
   };
 }
 
@@ -544,7 +556,7 @@ export function cancelTransfer(id: number) {
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
-type SendResult = { tid: string; name: string; size: number; key: string; ticket: string; segment: number };
+type SendResult = { tid: string; name: string; size: number; key: string; ticket: string; segment: number; files?: number; errors?: { path?: string; error?: string }[] };
 type PrepareResult = { tid: string; key: string; ticket: string; segment: number };
 
 function checkSegment(segment: unknown) {
@@ -552,21 +564,58 @@ function checkSegment(segment: unknown) {
 }
 
 /** Download: the device uploads the file (encrypted) to Drive, then this page fetches, decrypts and saves it. */
-export async function downloadFromDevice(device: Device, path: string, name: string, size: number): Promise<void> {
+export function downloadFromDevice(device: Device, path: string, name: string, size: number): Promise<void> {
   const id = addTransfer({ kind: 'download', device: device.id, deviceName: device.name, where: path, name, size, stage: 'to-drive' });
+  return fetchFromDevice(id, device, 'send', { path }, name);
+}
+
+/**
+ * Download several files/folders as one ZIP (op `zip`, stored, ≤ 2 GB): the laptop zips them, uploads
+ * the zip encrypted to Drive, then this page downloads it like a single file. `label` names the row
+ * until the laptop sends the real file name (<device>-<date time>.zip).
+ */
+export function downloadZip(device: Device, paths: string[], label: string): Promise<void> {
+  const id = addTransfer({ kind: 'download', device: device.id, deviceName: device.name, where: paths.join('\n'), name: label, size: 0, stage: 'to-drive', zip: true, phase: 'zipping' });
+  return fetchFromDevice(id, device, 'zip', { paths }, label);
+}
+
+/** Bulk delete: one `delete` at a time (folders recursive); returns what worked and what didn't. */
+export async function deleteMany(device: Device, items: { path: string; name: string; dir: boolean }[]): Promise<{ deleted: number; failed: { name: string; error: string }[] }> {
+  let deleted = 0;
+  const failed: { name: string; error: string }[] = [];
+  for (const it of items) {
+    try {
+      await request(device.id, 'delete', it.dir ? { path: it.path, recursive: true } : { path: it.path });
+      deleted++;
+    } catch (err) {
+      failed.push({ name: it.name, error: describeError(err) });
+      if (err instanceof DeviceError && (err.code === 'disconnected' || err.code === 'closed')) {
+        for (const rest of items.slice(deleted + failed.length)) failed.push({ name: rest.name, error: err.message });
+        break;
+      }
+    }
+  }
+  return { deleted, failed };
+}
+
+/** The shared download path: the device puts the (encrypted) file in Drive, the page fetches, decrypts and saves it. */
+async function fetchFromDevice(id: number, device: Device, op: 'send' | 'zip', args: Record<string, unknown>, fallbackName: string): Promise<void> {
   const url = devices.get().transferUrl;
   const ctrl = new AbortController();
   aborts.set(id, ctrl);
   let ticket = '';
   try {
     if (!url) throw new TransferError('no-url');
-    const r = await request<SendResult>(device.id, 'send', { path }, { onProgress: throttled(id), timeoutMs: 0 });
+    const r = await request<SendResult>(device.id, op, args, { onProgress: throttled(id), timeoutMs: 0 });
     checkSegment(r.segment);
     ticket = r.ticket;
     if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    updateTransfer(id, { stage: 'from-drive', done: 0, total: r.size, size: r.size, name: r.name || name });
-    const blob = await downloadDecrypted(r.ticket, r.key, r.size, { url, signal: ctrl.signal, onProgress: throttled(id) });
-    saveBlob(blob, r.name || name);
+    const name = r.name || fallbackName;
+    const skipped = Array.isArray(r.errors) ? r.errors.length : 0;
+    const note = skipped ? `${skipped === 1 ? '1 item' : `${skipped} items`} couldn’t be read and ${skipped === 1 ? 'isn’t' : 'aren’t'} in the zip${skipped >= 20 ? ' (maybe more)' : ''}.` : undefined;
+    updateTransfer(id, { stage: 'from-drive', done: 0, total: r.size, size: r.size, name, note });
+    const blob = await downloadDecrypted(r.ticket, r.key, r.size, { url, signal: ctrl.signal, onProgress: throttled(id), type: op === 'zip' ? 'application/zip' : undefined });
+    saveBlob(blob, name);
     updateTransfer(id, { stage: 'done', done: r.size, total: r.size });
   } catch (err) {
     updateTransfer(id, isAbort(err) ? { stage: 'cancelled' } : { stage: 'error', error: describeError(err) });

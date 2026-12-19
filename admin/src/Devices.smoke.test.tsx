@@ -321,7 +321,7 @@ describe('My Devices', () => {
     expect(button('Download IMG_1.jpg')).toBeUndefined();
     expect(button('Save IMG_1.jpg to Drive')).toBeTruthy();
     await r.click(document.querySelector('.fb-select input[type=checkbox]'));
-    await r.click([...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Save selected to Drive (2)')));
+    await r.click([...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Save selected to Drive')));
     const keep = sock.last('req')!;
     expect(keep).toMatchObject({ t: 'req', device: 'd1', op: 'keep', args: { paths: ['C:\\Users\\rahul\\IMG_1.jpg', 'C:\\Users\\rahul\\IMG_2.jpg'] } });
     await r.step(() => sock.receive({ t: 'res', id: keep.id, ok: true, result: { jobId: 'job-1', accepted: true } }));
@@ -339,6 +339,63 @@ describe('My Devices', () => {
       sock.receive({ t: 'job', device: 'd1', jobId: 'job-1', state: 'failed', files: 2, filesDone: 1, bytes: 11, bytesDone: 5, current: '', errors: [{ path: 'C:\\Users\\rahul\\IMG_2.jpg', error: 'permission' }] }),
     );
     await r.waitFor(() => text().includes('Failed') && text().includes('1 problem'));
+    expect(r.errors).toEqual([]);
+    await r.done();
+  });
+
+  it('downloads a selection as one zip and bulk-deletes with one delete op per item', async () => {
+    const r = await render('/devices');
+    await r.login();
+    await r.waitFor(() => FakeSocket.instances.length === 1);
+    const sock = FakeSocket.instances[0];
+    await r.step(() => sock.open());
+    await r.step(() => sock.receive({ t: 'hello-ok', devices: DEVICES, transferUrl: 'https://transfer.example/exec', jobs: [] }));
+    await r.waitFor(() => !!button('Browse laptop-b-win'));
+    await r.click(button('Browse laptop-b-win'));
+    const roots = sock.last('req')!;
+    await r.step(() => sock.receive({ t: 'res', id: roots.id, ok: true, result: { home: 'C:\\Users\\rahul', roots: [] } }));
+    await r.waitFor(() => text().includes('Home'));
+    await r.click([...document.querySelectorAll('.fb-name')].find((b) => b.textContent?.includes('Home')));
+    const items = [
+      { name: 'Photos', dir: true, size: 0, mtime: now },
+      { name: 'a.txt', dir: false, size: 10, mtime: now },
+      { name: 'b.txt', dir: false, size: 20, mtime: now },
+    ];
+    const list = sock.last('req')!;
+    await r.step(() => sock.receive({ t: 'res', id: list.id, ok: true, result: { path: 'C:\\Users\\rahul', parent: 'C:\\Users', items, total: 3, offset: 0, limit: 200 } }));
+    await r.waitFor(() => text().includes('b.txt'));
+    expect(button('Download folder Photos (.zip)')).toBeTruthy();
+
+    // Select all → Download selected (.zip) sends one zip op with every path; the row shows the phases.
+    await r.click(document.querySelector('.fb-select input[type=checkbox]'));
+    await r.waitFor(() => text().includes('3 selected'));
+    await r.click(button('Download selected (.zip)'));
+    const zip = sock.last('req')!;
+    expect(zip).toMatchObject({ op: 'zip', device: 'd1', args: { paths: ['C:\\Users\\rahul\\Photos', 'C:\\Users\\rahul\\a.txt', 'C:\\Users\\rahul\\b.txt'] } });
+    await r.waitFor(() => text().includes('Zipping on the laptop…'));
+    await r.step(() => sock.receive({ t: 'progress', id: zip.id, done: 5, total: 10, phase: 'uploading' }));
+    await r.waitFor(() => text().includes('Uploading to Drive'));
+    await r.step(() => sock.receive({ t: 'res', id: zip.id, ok: false, error: 'too-large' }));
+    await r.waitFor(() => text().includes('Over 2 GB — use Save to Drive.'));
+
+    // Bulk delete with a folder in it: a dialog first, then one delete op at a time, then a summary and a reload.
+    await r.click(document.querySelector('.fb-select input[type=checkbox]'));
+    await r.click(button('Delete selected'));
+    expect(text()).toContain('folders with everything inside');
+    await r.hold(button('Hold to delete all'), 1600);
+    const deletes: Record<string, unknown>[] = [];
+    for (const [i, it] of items.entries()) {
+      await r.waitFor(() => sock.sent.filter((m) => m.op === 'delete').length === i + 1);
+      const del = sock.last('req')!;
+      deletes.push(del);
+      await r.step(() => sock.receive({ t: 'res', id: del.id, ok: i !== 2, ...(i === 2 ? { error: 'permission' } : {}) }));
+      expect(del.args).toEqual(it.dir ? { path: `C:\\Users\\rahul\\${it.name}`, recursive: true } : { path: `C:\\Users\\rahul\\${it.name}` });
+    }
+    expect(deletes).toHaveLength(3);
+    await r.waitFor(() => sock.last('req')!.op === 'list');
+    const reload = sock.last('req')!;
+    await r.step(() => sock.receive({ t: 'res', id: reload.id, ok: true, result: { path: 'C:\\Users\\rahul', parent: 'C:\\Users', items: [items[2]], total: 1, offset: 0, limit: 200 } }));
+    await r.waitFor(() => text().includes('Deleted 2, 1 failed: b.txt'));
     expect(r.errors).toEqual([]);
     await r.done();
   });

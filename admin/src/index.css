@@ -563,3 +563,5 @@ div.pf-thumb.broken { color: var(--warning); background: var(--warning-soft); bo
   .fb-row.picker .fb-actions { grid-column: 3; }
   .fb-filter { flex-basis: 100%; }
 }
+.sel-bar { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-solid); box-shadow: var(--shadow-2); }
+.sel-count { font-weight: 650; margin-right: auto; }
