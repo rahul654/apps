@@ -105,5 +105,5 @@ export function formatDate(v: unknown): string {
 }
 
 export function osLabel(os: string): string {
-  return os === 'windows' ? 'Windows' : os === 'mac' ? 'macOS' : os === 'linux' ? 'Linux' : os || 'Unknown OS';
+  return os === 'windows' ? 'Windows' : os === 'mac' ? 'macOS' : os === 'linux' ? 'Linux' : os === 'android' ? 'Android' : os || 'Unknown OS';
 }
