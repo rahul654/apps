@@ -15,7 +15,9 @@ import {
   devices,
   deleteMany,
   downloadFromDevice,
-  downloadZip,
+  downloadToFolder,
+  canPickFolder,
+  pickFolder,
   keepInDrive,
   KEPT_ROOT,
   kickDevice,
@@ -28,6 +30,7 @@ import {
   uploadToDevice,
   writeKeepPref,
   type Device,
+  type Batch,
   type DriveJob,
   type Transfer,
 } from '../store/devices';
@@ -411,8 +414,36 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
   const pickedItems = listing ? listing.items.filter((i) => picked.has(i.name)) : [];
   const pickedPaths = () => (listing ? pickedItems.map((i) => joinPath(listing.path, i.name, sep)) : []);
   const [bulkDeleting, setBulkDeleting] = useState(false);
-  const zipping = (where: string) => st.transfers.some((t) => t.zip && t.device === device.id && t.where === where && (t.stage === 'to-drive' || t.stage === 'from-drive'));
-  const zipLabel = (items: Item[]) => (items.length === 1 ? `${items[0].name}.zip` : `${items.length} items.zip`);
+  const folderBusy = (where: string) => st.transfers.some((t) => t.batch && t.device === device.id && t.where === where && (t.stage === 'to-drive' || t.stage === 'from-drive'));
+
+  /**
+   * Download several items keeping their folders: into a folder picked on this computer (Chrome / Edge),
+   * else files one by one as browser downloads (folders can't be saved that way).
+   */
+  const downloadItems = (items: Item[]) => {
+    if (!listing || !items.length) return;
+    const list = items.map((i) => ({ path: joinPath(listing.path, i.name, sep), name: i.name, dir: i.dir, size: i.size }));
+    if (canPickFolder()) {
+      // Straight from the click: the picker needs the user's gesture.
+      pickFolder().then(
+        (root) => {
+          setPicked(new Set());
+          void downloadToFolder(device, root, list, sep);
+        },
+        (err) => {
+          if (!(err instanceof DOMException && err.name === 'AbortError')) flash({ kind: 'error', text: `Couldn’t use that folder: ${describeError(err)}` });
+        },
+      );
+      return;
+    }
+    const files = list.filter((i) => !i.dir);
+    if (files.length < list.length) flash({ kind: 'error', text: 'Folders need Chrome or Edge on a computer — or use Save to Drive.' });
+    if (!files.length) return;
+    setPicked(new Set());
+    void (async () => {
+      for (const f of files) await downloadFromDevice(device, f.path, f.name, f.size);
+    })();
+  };
 
   /** Deletes the picked items one by one (folders with everything inside), then says how it went and reloads. */
   const deletePicked = async (items: Item[]) => {
@@ -651,13 +682,13 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
                   {item.dir && (
                     <ProgressButton
                       className="btn small icon"
-                      busy={keep ? keeping : zipping(full)}
+                      busy={keep ? keeping : folderBusy(full)}
                       progress={null}
-                      busyLabel={keep ? 'Starting the Drive copy' : 'Zipping'}
+                      busyLabel={keep ? 'Starting the Drive copy' : 'Downloading'}
                       disabled={!usable}
-                      aria-label={keep ? `Save folder ${item.name} to Drive` : `Download folder ${item.name} (.zip)`}
-                      title={keep ? 'Save to Drive' : 'Download (.zip)'}
-                      onClick={() => void (keep ? startKeep([full]) : downloadZip(device, [full], `${item.name}.zip`))}
+                      aria-label={keep ? `Save folder ${item.name} to Drive` : `Download folder ${item.name}`}
+                      title={keep ? 'Save to Drive' : 'Download folder'}
+                      onClick={() => (keep ? void startKeep([full]) : downloadItems([item]))}
                     >
                       <Icon name={keep ? 'save' : 'download'} />
                     </ProgressButton>
@@ -706,13 +737,10 @@ function FileBrowser({ device, onBack, flash }: { device: Device; onBack: () => 
                   className="btn small primary"
                   busy={false}
                   disabled={!usable || bulkDeleting}
-                  onClick={() => {
-                    void downloadZip(device, pickedPaths(), zipLabel(pickedItems));
-                    setPicked(new Set());
-                  }}
+                  onClick={() => downloadItems(pickedItems)}
                 >
                   <Icon name="download" />
-                  Download selected (.zip)
+                  Download selected
                 </ProgressButton>
               )}
               {pickedItems.some((i) => i.dir) ? (
@@ -1069,16 +1097,8 @@ function TransferList() {
       <ul className="tx-list">
         {transfers.map((t) => {
           const download = t.kind === 'download';
-          const stageText =
-            download && t.stage === 'to-drive'
-              ? t.zip
-                ? t.phase === 'uploading'
-                  ? 'Uploading to Drive'
-                  : 'Zipping on the laptop…'
-                : 'The device is uploading it to Drive (encrypted)'
-              : t.zip && t.stage === 'from-drive'
-                ? 'Downloading'
-                : STAGE_TEXT[t.stage];
+          if (t.batch) return <BatchRow key={t.id} t={t} b={t.batch} />;
+          const stageText = download && t.stage === 'to-drive' ? 'The device is uploading it to Drive (encrypted)' : STAGE_TEXT[t.stage];
           const p = t.total > 0 ? t.done / t.total : t.stage === 'done' ? 1 : 0;
           const active = t.stage === 'to-drive' || t.stage === 'from-drive' || t.stage === 'to-device';
           const cancellable = t.stage === 'queued' || (t.stage === 'to-drive' && !download) || t.stage === 'from-drive';
@@ -1097,7 +1117,6 @@ function TransferList() {
                     <span style={{ width: `${Math.round(p * 100)}%` }} />
                   </span>
                 )}
-                {t.note && <span className="tiny warn-text">{t.note}</span>}
                 {t.error && <span className="tiny error-text">{t.error}</span>}
               </div>
               {cancellable && (
@@ -1111,5 +1130,52 @@ function TransferList() {
         })}
       </ul>
     </section>
+  );
+}
+
+/** One row for a folder-wise download: file x of y, the current file, bytes, then what failed. */
+function BatchRow({ t, b }: { t: Transfer; b: Batch }) {
+  const active = t.stage === 'to-drive' || t.stage === 'from-drive';
+  const current = t.stage === 'from-drive' ? t.done : 0;
+  const p = b.bytesTotal > 0 ? Math.min(1, (b.bytesDone + current) / b.bytesTotal) : b.filesTotal > 0 ? b.filesDone / b.filesTotal : 0;
+  return (
+    <li className={`tx-row ${t.stage}`}>
+      <Icon name="download" />
+      <div className="tx-main">
+        <span className="ellipsis tx-name">
+          {t.name} → {b.target}
+        </span>
+        <span className="tiny muted">
+          from {t.deviceName} ·{' '}
+          {active && b.step === 'listing'
+            ? `Listing folders… ${b.filesTotal.toLocaleString()} files found`
+            : active
+              ? `File ${Math.min(b.filesDone + 1, b.filesTotal).toLocaleString()} of ${b.filesTotal.toLocaleString()} · ${formatBytes(b.bytesDone + current)} of ${formatBytes(b.bytesTotal)}`
+              : t.stage === 'done'
+                ? `${b.filesTotal.toLocaleString()} ${b.filesTotal === 1 ? 'file' : 'files'} · ${formatBytes(b.bytesTotal)} · Done`
+                : `${b.filesDone.toLocaleString()} of ${b.filesTotal.toLocaleString()} files saved`}
+        </span>
+        {active && b.current && <span className="tiny muted ellipsis">Now: {b.current}</span>}
+        {active && (
+          <span className="bar" role="progressbar" aria-label={`${t.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+            <span style={{ width: `${Math.round(p * 100)}%` }} />
+          </span>
+        )}
+        {t.error && <span className="tiny error-text">{t.error}</span>}
+        {b.failed.length > 0 && (
+          <details className="job-errors">
+            <summary className="tiny error-text">{b.failed.length === 1 ? '1 failed' : `${b.failed.length} failed`}</summary>
+            <ul className="tiny">
+              {b.failed.map((f, i) => (
+                <li key={i} className="break">
+                  <span className="mono">{f.path}</span>: {f.error}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+      {t.stage === 'done' && <Icon name="check" className="ok-icon" />}
+    </li>
   );
 }

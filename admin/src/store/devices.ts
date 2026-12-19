@@ -14,7 +14,7 @@
 // State lives outside React (like the other stores), so navigating inside the app keeps transfers going.
 import { ApiError, errorText } from '../lib/api';
 import { SEGMENT } from '../lib/fileShareCrypto';
-import { downloadDecrypted, remove, saveBlob, TransferError, uploadEncrypted } from '../lib/transfer';
+import { downloadDecrypted, remove, saveBlob, streamDecrypted, TransferError, uploadEncrypted } from '../lib/transfer';
 import { authedCall, currentToken, verify } from './auth';
 import { createStore } from './createStore';
 
@@ -34,6 +34,21 @@ export type Phase = 'idle' | 'hub' | 'connecting' | 'ready' | 'retrying' | 'fail
 export type ProblemCode = 'not-configured' | 'auth' | 'unreachable' | 'bad-url' | 'hub-script';
 export type Problem = { code: ProblemCode; text: string };
 
+export type Batch = {
+  /** The picked folder's name on this computer. */
+  target: string;
+  /** 'listing' while walking the device's folders, then 'files'. */
+  step: 'listing' | 'files';
+  filesDone: number;
+  filesTotal: number;
+  /** Relative path of the file being fetched now. */
+  current: string;
+  /** Bytes of all files so far (known after listing). */
+  bytesDone: number;
+  bytesTotal: number;
+  failed: { path: string; error: string }[];
+};
+
 export type TransferStage = 'queued' | 'preparing' | 'to-drive' | 'from-drive' | 'to-device' | 'done' | 'error' | 'cancelled';
 export type Transfer = {
   id: number;
@@ -45,9 +60,8 @@ export type Transfer = {
   name: string;
   size: number;
   stage: TransferStage;
-  /** A zip download: what the laptop is doing while stage is 'to-drive'. */
-  zip?: boolean;
-  phase?: 'zipping' | 'uploading';
+  /** A folder-wise download into a folder picked on this computer (several files, one at a time). */
+  batch?: Batch;
   /** A remark kept after the transfer, e.g. skipped files. */
   note?: string;
   done: number;
@@ -111,7 +125,6 @@ const DEVICE_MESSAGES: Record<string, string> = {
   auth: 'The hub didn’t accept your login. Log out and log in again.',
   'bad-reply': 'The hub sent something this page doesn’t understand.',
   'unknown-device': 'That device isn’t joined any more.',
-  'too-large': 'Over 2 GB — use Save to Drive.',
 };
 
 export class DeviceError extends Error {
@@ -174,7 +187,7 @@ export function parseDevices(v: unknown): Device[] {
 
 // --------------------------------------------------------------------------------- connection
 
-type ProgressFn = (done: number, total: number, phase?: string) => void;
+type ProgressFn = (done: number, total: number) => void;
 type Pending = { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void; onProgress?: ProgressFn; timer?: ReturnType<typeof setTimeout> };
 
 let ws: WebSocket | null = null;
@@ -343,7 +356,7 @@ async function connect() {
         const p = typeof msg.id === 'number' ? pending.get(msg.id) : undefined;
         if (!p) return;
         if (msg.t === 'progress') {
-          if (typeof msg.done === 'number' && typeof msg.total === 'number') p.onProgress?.(msg.done, msg.total, typeof msg.phase === 'string' ? msg.phase : undefined);
+          if (typeof msg.done === 'number' && typeof msg.total === 'number') p.onProgress?.(msg.done, msg.total);
           return;
         }
         pending.delete(msg.id as number);
@@ -522,19 +535,14 @@ function stageOf(id: number): TransferStage | undefined {
   return devices.get().transfers.find((t) => t.id === id)?.stage;
 }
 
-/** Progress repaints at most ~8 times a second per transfer (a phase change always repaints). */
+/** Progress repaints at most ~8 times a second per transfer. */
 function throttled(id: number) {
   let last = 0;
-  let lastPhase: string | undefined;
-  return (done: number, total: number, phase?: string) => {
+  return (done: number, total: number) => {
     const now = Date.now();
-    const phaseChanged = phase !== lastPhase;
-    if (!phaseChanged && done < total && now - last < 120) return;
+    if (done < total && now - last < 120) return;
     last = now;
-    lastPhase = phase;
-    const p: Partial<Transfer> = { done, total };
-    if (phase === 'zipping' || phase === 'uploading') p.phase = phase;
-    updateTransfer(id, p);
+    updateTransfer(id, { done, total });
   };
 }
 
@@ -556,7 +564,7 @@ export function cancelTransfer(id: number) {
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
-type SendResult = { tid: string; name: string; size: number; key: string; ticket: string; segment: number; files?: number; errors?: { path?: string; error?: string }[] };
+type SendResult = { tid: string; name: string; size: number; key: string; ticket: string; segment: number };
 type PrepareResult = { tid: string; key: string; ticket: string; segment: number };
 
 function checkSegment(segment: unknown) {
@@ -569,14 +577,157 @@ export function downloadFromDevice(device: Device, path: string, name: string, s
   return fetchFromDevice(id, device, 'send', { path }, name);
 }
 
+// ---- folder-wise download (File System Access API: Chrome / Edge on a computer)
+
+/** The parts of FileSystemDirectoryHandle this page uses (tests pass an in-memory one). */
+export interface DirHandle {
+  readonly name: string;
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirHandle>;
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandleLike>;
+}
+export interface FileHandleLike {
+  createWritable(): Promise<WritableLike>;
+}
+export interface WritableLike {
+  write(data: Uint8Array<ArrayBuffer>): Promise<void>;
+  close(): Promise<void>;
+  abort?(reason?: unknown): Promise<void>;
+}
+
+type PickWindow = { showDirectoryPicker?: (o?: { mode?: 'read' | 'readwrite' }) => Promise<DirHandle> };
+
+/** True when this browser can write into a folder the user picks. */
+export function canPickFolder(): boolean {
+  return typeof (globalThis as PickWindow).showDirectoryPicker === 'function';
+}
+
+/** Asks for a folder on this computer (call straight from the click: it needs the user's gesture). */
+export function pickFolder(): Promise<DirHandle> {
+  return (globalThis as PickWindow).showDirectoryPicker!({ mode: 'readwrite' });
+}
+
+/** Rows per `list` request while walking folders (the agent's maximum). */
+export const WALK_PAGE = 500;
+
+type WalkFile = { path: string; rel: string; name: string; size: number; dir: DirHandle };
+
+/** "name (2).ext", "name (3).ext", … until no file or folder of that name is in `dir`. */
+async function freeName(dir: DirHandle, name: string): Promise<string> {
+  const dot = name.lastIndexOf('.');
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  for (let n = 1; n < 10_000; n++) {
+    const candidate = n === 1 ? name : `${stem} (${n})${ext}`;
+    try {
+      await dir.getFileHandle(candidate);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'TypeMismatchError') continue; // a folder has that name
+      return candidate; // NotFoundError: free
+    }
+  }
+  throw new DeviceError('failed: too many files with that name');
+}
+
+function updateBatch(id: number, p: Partial<Batch>) {
+  devices.set((s) => ({ ...s, transfers: s.transfers.map((t) => (t.id === id && t.batch ? { ...t, batch: { ...t.batch, ...p } } : t)) }));
+}
+
 /**
- * Download several files/folders as one ZIP (op `zip`, stored, ≤ 2 GB): the laptop zips them, uploads
- * the zip encrypted to Drive, then this page downloads it like a single file. `label` names the row
- * until the laptop sends the real file name (<device>-<date time>.zip).
+ * Downloads the selected files and folders into `root` (a folder picked on this computer), keeping
+ * the device's folder structure. Only `list` (paged) and `send` (one file at a time) are used, so it
+ * works with every agent. Each file streams from Drive into its file in 4 MiB decrypted pieces; a
+ * name already taken in the target gets " (2)". A file that fails is listed and the rest go on.
  */
-export function downloadZip(device: Device, paths: string[], label: string): Promise<void> {
-  const id = addTransfer({ kind: 'download', device: device.id, deviceName: device.name, where: paths.join('\n'), name: label, size: 0, stage: 'to-drive', zip: true, phase: 'zipping' });
-  return fetchFromDevice(id, device, 'zip', { paths }, label);
+export async function downloadToFolder(device: Device, root: DirHandle, items: { path: string; name: string; dir: boolean; size: number }[], sep: string): Promise<void> {
+  const label = items.length === 1 ? items[0].name : `${items.length} items`;
+  const batch: Batch = { target: root.name || 'the chosen folder', step: 'listing', filesDone: 0, filesTotal: 0, current: '', bytesDone: 0, bytesTotal: 0, failed: [] };
+  const id = addTransfer({ kind: 'download', device: device.id, deviceName: device.name, where: items.map((i) => i.path).join('\n'), name: label, size: 0, stage: 'to-drive', batch });
+  const failed: Batch['failed'] = [];
+  const files: WalkFile[] = [];
+  const join = (dir: string, name: string) => (dir.endsWith(sep) ? dir + name : dir + sep + name);
+  try {
+    // 1. Walk: make the folders here and collect every file (paged lists).
+    const walk = async (path: string, rel: string, target: DirHandle) => {
+      for (let offset = 0; ; ) {
+        const r = await request<{ items?: { name: string; dir: boolean; size: number }[]; total?: number }>(device.id, 'list', { path, offset, limit: WALK_PAGE, sort: 'name', order: 'asc', filter: '' });
+        const page = Array.isArray(r.items) ? r.items : [];
+        for (const it of page) {
+          const childPath = join(path, it.name);
+          const childRel = `${rel}/${it.name}`;
+          if (it.dir) {
+            try {
+              await walk(childPath, childRel, await target.getDirectoryHandle(it.name, { create: true }));
+            } catch (err) {
+              if (err instanceof DeviceError && (err.code === 'disconnected' || err.code === 'closed')) throw err;
+              failed.push({ path: childRel, error: describeError(err) });
+            }
+          } else files.push({ path: childPath, rel: childRel, name: it.name, size: Number(it.size) || 0, dir: target });
+        }
+        offset += page.length;
+        updateBatch(id, { filesTotal: files.length, bytesTotal: files.reduce((n, f) => n + f.size, 0), failed: [...failed] });
+        if (!page.length || offset >= (typeof r.total === 'number' ? r.total : offset)) break;
+      }
+    };
+    for (const it of items) {
+      if (!it.dir) {
+        files.push({ path: it.path, rel: it.name, name: it.name, size: it.size, dir: root });
+        continue;
+      }
+      try {
+        await walk(it.path, it.name, await root.getDirectoryHandle(it.name, { create: true }));
+      } catch (err) {
+        if (err instanceof DeviceError && (err.code === 'disconnected' || err.code === 'closed')) throw err;
+        failed.push({ path: it.name, error: describeError(err) });
+      }
+    }
+    const bytesTotal = files.reduce((n, f) => n + f.size, 0);
+    updateBatch(id, { step: 'files', filesTotal: files.length, bytesTotal, failed: [...failed] });
+    updateTransfer(id, { size: bytesTotal });
+
+    // 2. Files, one at a time.
+    const url = devices.get().transferUrl;
+    if (!url && files.length) throw new TransferError('no-url');
+    let bytesBefore = 0;
+    let fileFails = 0;
+    for (const [i, f] of files.entries()) {
+      updateBatch(id, { current: f.rel, filesDone: i, bytesDone: bytesBefore });
+      updateTransfer(id, { stage: 'to-drive', done: 0, total: f.size });
+      let ticket = '';
+      let out: WritableLike | null = null;
+      try {
+        const r = await request<SendResult>(device.id, 'send', { path: f.path }, { onProgress: throttled(id), timeoutMs: 0 });
+        checkSegment(r.segment);
+        ticket = r.ticket;
+        updateTransfer(id, { stage: 'from-drive', done: 0, total: r.size });
+        const handle = await f.dir.getFileHandle(await freeName(f.dir, f.name), { create: true });
+        const writable = await handle.createWritable();
+        out = writable;
+        await streamDecrypted(r.ticket, r.key, r.size, (plain) => writable.write(plain), { url: url!, onProgress: throttled(id) });
+        await writable.close();
+        out = null;
+      } catch (err) {
+        if (out) await out.abort?.().catch(() => undefined);
+        failed.push({ path: f.rel, error: describeError(err) });
+        fileFails++;
+        updateBatch(id, { failed: [...failed] });
+        if (err instanceof DeviceError && (err.code === 'disconnected' || err.code === 'closed')) {
+          for (const rest of files.slice(i + 1)) failed.push({ path: rest.rel, error: err.message });
+          fileFails += files.length - i - 1;
+          break;
+        }
+      } finally {
+        if (ticket && url) void remove(ticket, { url }).catch(() => undefined);
+      }
+      bytesBefore += f.size;
+    }
+    updateBatch(id, { filesDone: files.length - fileFails, bytesDone: bytesBefore, current: '', failed: [...failed] });
+    updateTransfer(id, failed.length ? { stage: 'error', error: `${failed.length} ${failed.length === 1 ? 'item' : 'items'} failed; the rest are in “${root.name || 'the chosen folder'}”.` } : { stage: 'done' });
+  } catch (err) {
+    updateBatch(id, { failed: [...failed] });
+    updateTransfer(id, { stage: 'error', error: describeError(err) });
+  } finally {
+    afterTransfer();
+  }
 }
 
 /** Bulk delete: one `delete` at a time (folders recursive); returns what worked and what didn't. */
@@ -599,7 +750,7 @@ export async function deleteMany(device: Device, items: { path: string; name: st
 }
 
 /** The shared download path: the device puts the (encrypted) file in Drive, the page fetches, decrypts and saves it. */
-async function fetchFromDevice(id: number, device: Device, op: 'send' | 'zip', args: Record<string, unknown>, fallbackName: string): Promise<void> {
+async function fetchFromDevice(id: number, device: Device, op: 'send', args: Record<string, unknown>, fallbackName: string): Promise<void> {
   const url = devices.get().transferUrl;
   const ctrl = new AbortController();
   aborts.set(id, ctrl);
@@ -611,10 +762,8 @@ async function fetchFromDevice(id: number, device: Device, op: 'send' | 'zip', a
     ticket = r.ticket;
     if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const name = r.name || fallbackName;
-    const skipped = Array.isArray(r.errors) ? r.errors.length : 0;
-    const note = skipped ? `${skipped === 1 ? '1 item' : `${skipped} items`} couldn’t be read and ${skipped === 1 ? 'isn’t' : 'aren’t'} in the zip${skipped >= 20 ? ' (maybe more)' : ''}.` : undefined;
-    updateTransfer(id, { stage: 'from-drive', done: 0, total: r.size, size: r.size, name, note });
-    const blob = await downloadDecrypted(r.ticket, r.key, r.size, { url, signal: ctrl.signal, onProgress: throttled(id), type: op === 'zip' ? 'application/zip' : undefined });
+    updateTransfer(id, { stage: 'from-drive', done: 0, total: r.size, size: r.size, name });
+    const blob = await downloadDecrypted(r.ticket, r.key, r.size, { url, signal: ctrl.signal, onProgress: throttled(id) });
     saveBlob(blob, name);
     updateTransfer(id, { stage: 'done', done: r.size, total: r.size });
   } catch (err) {

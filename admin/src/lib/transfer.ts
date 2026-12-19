@@ -208,13 +208,19 @@ export async function uploadEncrypted(file: Blob, ticket: string, keyB64url: str
 }
 
 /**
- * Downloads an encrypted file in 4 MiB ranges, decrypts each and returns the plaintext as a Blob.
- * `size` is the plaintext size the hub reported; the script's total must match its encrypted size.
+ * Downloads an encrypted file in 4 MiB ranges and hands each decrypted segment to `write`, in order,
+ * so a big file never sits in memory whole. `size` is the plaintext size the hub reported; the
+ * script's total must match its encrypted size.
  */
-export async function downloadDecrypted(ticket: string, keyB64url: string, size: number, o: TransferOptions & { onProgress?: Progress; type?: string }): Promise<Blob> {
+export async function streamDecrypted(
+  ticket: string,
+  keyB64url: string,
+  size: number,
+  write: (plain: Uint8Array<ArrayBuffer>) => Promise<void> | void,
+  o: TransferOptions & { onProgress?: Progress },
+): Promise<void> {
   const key = await importTransferKey(keyB64url);
   const encSize = encryptedSize(size);
-  const parts: Blob[] = [];
   const n = segmentCount(size);
   o.onProgress?.(0, size);
   let done = 0;
@@ -230,11 +236,17 @@ export async function downloadDecrypted(ticket: string, keyB64url: string, size:
     } catch (err) {
       throw new TransferError('bad-data', err instanceof Error ? err.message : String(err));
     }
-    parts.push(new Blob([plain]));
+    await write(plain);
     done += plain.length;
     o.onProgress?.(done, size);
   }
   if (done !== size) throw new TransferError('bad-data', `Got ${done} bytes, expected ${size}`);
+}
+
+/** Like streamDecrypted, collected into one Blob (for a browser download). */
+export async function downloadDecrypted(ticket: string, keyB64url: string, size: number, o: TransferOptions & { onProgress?: Progress; type?: string }): Promise<Blob> {
+  const parts: Blob[] = [];
+  await streamDecrypted(ticket, keyB64url, size, (plain) => void parts.push(new Blob([plain])), o);
   return new Blob(parts, { type: o.type || 'application/octet-stream' });
 }
 

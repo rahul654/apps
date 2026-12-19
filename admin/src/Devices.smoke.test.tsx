@@ -9,12 +9,68 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bytesToBase64, bytesToBase64Url, encryptSegment, importTransferKey, SEGMENT } from './lib/fileShareCrypto';
 
 vi.mock('./lib/env', () => ({ SCRIPT_URL: 'http://mock/exec' }));
 
 const HUB = 'wss://hub.example/fs/ui';
 let hubUrl = HUB;
 let calls: Record<string, unknown>[] = [];
+/** The fake transfer script: encrypted file per down ticket, and the tickets removed. */
+const transferFiles = new Map<string, Uint8Array<ArrayBuffer>>();
+let transferRemoved: string[] = [];
+
+function transferScript(body: Record<string, unknown>): Record<string, unknown> {
+  const data = transferFiles.get(String(body.ticket));
+  if (body.action === 'remove') {
+    transferRemoved.push(String(body.ticket));
+    return { ok: true };
+  }
+  if (body.action === 'down' && data) {
+    const off = Number(body.offset);
+    return { ok: true, data: bytesToBase64(data.subarray(off, off + Number(body.length))), size: data.length };
+  }
+  return { ok: false, error: 'not-found' };
+}
+
+/** An in-memory stand-in for a FileSystemDirectoryHandle. */
+class MemDir {
+  dirs = new Map<string, MemDir>();
+  files = new Map<string, Uint8Array>();
+  constructor(readonly name: string) {}
+  async getDirectoryHandle(n: string, o: { create?: boolean } = {}): Promise<MemDir> {
+    if (this.files.has(n)) throw new DOMException('file', 'TypeMismatchError');
+    let d = this.dirs.get(n);
+    if (!d) {
+      if (!o.create) throw new DOMException('missing', 'NotFoundError');
+      d = new MemDir(n);
+      this.dirs.set(n, d);
+    }
+    return d;
+  }
+  async getFileHandle(n: string, o: { create?: boolean } = {}) {
+    if (this.dirs.has(n)) throw new DOMException('folder', 'TypeMismatchError');
+    if (!this.files.has(n) && !o.create) throw new DOMException('missing', 'NotFoundError');
+    return {
+      createWritable: async () => {
+        const parts: Uint8Array[] = [];
+        return {
+          write: async (d: Uint8Array) => void parts.push(new Uint8Array(d)),
+          close: async () => {
+            const out = new Uint8Array(parts.reduce((k, p) => k + p.length, 0));
+            let at = 0;
+            for (const p of parts) {
+              out.set(p, at);
+              at += p.length;
+            }
+            this.files.set(n, out);
+          },
+          abort: async () => {},
+        };
+      },
+    };
+  }
+}
 
 function script(body: Record<string, unknown>): Record<string, unknown> {
   calls.push(body);
@@ -44,8 +100,11 @@ class FakeSocket {
     this.url = url;
     FakeSocket.instances.push(this);
   }
+  onSend: ((m: Record<string, unknown>) => void) | null = null;
   send(text: string) {
-    this.sent.push(JSON.parse(text) as Record<string, unknown>);
+    const m = JSON.parse(text) as Record<string, unknown>;
+    this.sent.push(m);
+    this.onSend?.(m);
   }
   close(code?: number) {
     this.closed = { code };
@@ -79,10 +138,15 @@ beforeEach(() => {
   calls = [];
   hubUrl = HUB;
   FakeSocket.instances = [];
+  transferFiles.clear();
+  transferRemoved = [];
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, init: RequestInit) => new Response(JSON.stringify(script(JSON.parse(String(init.body)) as Record<string, unknown>)), { status: 200 })),
+    vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify(String(url).includes('transfer.example') ? transferScript(body) : script(body)), { status: 200 });
+    }),
   );
 });
 
@@ -343,7 +407,7 @@ describe('My Devices', () => {
     await r.done();
   });
 
-  it('downloads a selection as one zip and bulk-deletes with one delete op per item', async () => {
+  it('bulk-deletes with one delete op per item, then sums up and reloads', async () => {
     const r = await render('/devices');
     await r.login();
     await r.waitFor(() => FakeSocket.instances.length === 1);
@@ -364,22 +428,12 @@ describe('My Devices', () => {
     const list = sock.last('req')!;
     await r.step(() => sock.receive({ t: 'res', id: list.id, ok: true, result: { path: 'C:\\Users\\rahul', parent: 'C:\\Users', items, total: 3, offset: 0, limit: 200 } }));
     await r.waitFor(() => text().includes('b.txt'));
-    expect(button('Download folder Photos (.zip)')).toBeTruthy();
-
-    // Select all → Download selected (.zip) sends one zip op with every path; the row shows the phases.
-    await r.click(document.querySelector('.fb-select input[type=checkbox]'));
-    await r.waitFor(() => text().includes('3 selected'));
-    await r.click(button('Download selected (.zip)'));
-    const zip = sock.last('req')!;
-    expect(zip).toMatchObject({ op: 'zip', device: 'd1', args: { paths: ['C:\\Users\\rahul\\Photos', 'C:\\Users\\rahul\\a.txt', 'C:\\Users\\rahul\\b.txt'] } });
-    await r.waitFor(() => text().includes('Zipping on the laptop…'));
-    await r.step(() => sock.receive({ t: 'progress', id: zip.id, done: 5, total: 10, phase: 'uploading' }));
-    await r.waitFor(() => text().includes('Uploading to Drive'));
-    await r.step(() => sock.receive({ t: 'res', id: zip.id, ok: false, error: 'too-large' }));
-    await r.waitFor(() => text().includes('Over 2 GB — use Save to Drive.'));
+    expect(button('Download folder Photos')).toBeTruthy();
 
     // Bulk delete with a folder in it: a dialog first, then one delete op at a time, then a summary and a reload.
     await r.click(document.querySelector('.fb-select input[type=checkbox]'));
+    await r.waitFor(() => text().includes('3 selected'));
+    expect(button('Download selected')).toBeTruthy();
     await r.click(button('Delete selected'));
     expect(text()).toContain('folders with everything inside');
     await r.hold(button('Hold to delete all'), 1600);
@@ -397,6 +451,127 @@ describe('My Devices', () => {
     await r.step(() => sock.receive({ t: 'res', id: reload.id, ok: true, result: { path: 'C:\\Users\\rahul', parent: 'C:\\Users', items: [items[2]], total: 1, offset: 0, limit: 200 } }));
     await r.waitFor(() => text().includes('Deleted 2, 1 failed: b.txt'));
     expect(r.errors).toEqual([]);
+    await r.done();
+  });
+
+
+  /** Opens laptop-b-win's Home folder with an agent that answers list/send by itself from `tree`. */
+  async function openHomeWithAgent(r: Awaited<ReturnType<typeof render>>, tree: Record<string, { name: string; dir: boolean; size: number; mtime: number }[]>, contents: Record<string, string>, pageSize = 500) {
+    await r.login();
+    await r.waitFor(() => FakeSocket.instances.length === 1);
+    const sock = FakeSocket.instances[0];
+    await r.step(() => sock.open());
+    await r.step(() => sock.receive({ t: 'hello-ok', devices: DEVICES, transferUrl: 'https://transfer.example/exec', jobs: [] }));
+    const key = new Uint8Array(32).map((_, i) => i + 1);
+    const keyText = bytesToBase64Url(key);
+    const cryptoKey = await importTransferKey(keyText);
+    let n = 0;
+    sock.onSend = (m) => {
+      if (m.t !== 'req') return;
+      const args = m.args as Record<string, unknown>;
+      setTimeout(async () => {
+        if (m.op === 'roots') return sock.receive({ t: 'res', id: m.id, ok: true, result: { home: 'C:\\Users\\rahul', roots: [] } });
+        if (m.op === 'list') {
+          const all = tree[String(args.path)] ?? [];
+          const off = Number(args.offset) || 0;
+          const lim = Number(args.limit) === 500 ? Math.min(500, pageSize) : Number(args.limit) || 200; // pageSize only for the folder walk
+          return sock.receive({ t: 'res', id: m.id, ok: true, result: { path: args.path, parent: null, items: all.slice(off, off + lim), total: all.length, offset: off, limit: lim } });
+        }
+        if (m.op === 'send') {
+          const path = String(args.path);
+          const plain = new TextEncoder().encode(contents[path] ?? '');
+          const enc = await encryptSegment(cryptoKey, 0, plain);
+          const ticket = `down-${++n}`;
+          transferFiles.set(ticket, enc);
+          return sock.receive({ t: 'res', id: m.id, ok: true, result: { tid: `t${n}`, name: path.split('\\').pop(), size: plain.length, key: keyText, ticket, segment: SEGMENT } });
+        }
+      }, 0);
+    };
+    await r.waitFor(() => !!button('Browse laptop-b-win'));
+    await r.click(button('Browse laptop-b-win'));
+    await r.waitFor(() => text().includes('Home'));
+    await r.click([...document.querySelectorAll('.fb-name')].find((b) => b.textContent?.includes('Home')));
+    await r.waitFor(() => document.querySelectorAll('.fb-row.picker').length === (tree['C:\\Users\\rahul'] ?? []).length);
+    return sock;
+  }
+
+  const TREE = {
+    'C:\\Users\\rahul': [
+      { name: 'Photos', dir: true, size: 0, mtime: now },
+      { name: 'a.txt', dir: false, size: 5, mtime: now },
+      { name: 'b.txt', dir: false, size: 5, mtime: now },
+    ],
+    'C:\\Users\\rahul\\Photos': [
+      { name: '2026', dir: true, size: 0, mtime: now },
+      { name: 'p1.jpg', dir: false, size: 7, mtime: now },
+    ],
+    'C:\\Users\\rahul\\Photos\\2026': [
+      { name: 'p2.jpg', dir: false, size: 7, mtime: now },
+      { name: 'p3.jpg', dir: false, size: 7, mtime: now },
+    ],
+  };
+  const CONTENTS = {
+    'C:\\Users\\rahul\\a.txt': 'hello',
+    'C:\\Users\\rahul\\Photos\\p1.jpg': 'photo-1',
+    'C:\\Users\\rahul\\Photos\\2026\\p2.jpg': 'photo-2',
+    'C:\\Users\\rahul\\Photos\\2026\\p3.jpg': 'photo-3',
+  };
+
+  it('downloads a file and a nested folder into a picked folder, folder by folder', async () => {
+    const root = new MemDir('Downloads-here');
+    root.files.set('a.txt', new TextEncoder().encode('older file'));
+    const picker = vi.fn(async () => root);
+    vi.stubGlobal('showDirectoryPicker', picker);
+    const r = await render('/devices');
+    // pageSize 1: the 2026 folder takes two list pages.
+    const sock = await openHomeWithAgent(r, TREE, CONTENTS, 1);
+    sock.sent.length = 0;
+    await r.click(document.querySelector('input[aria-label="Select Photos"]'));
+    await r.click(document.querySelector('input[aria-label="Select a.txt"]'));
+    await r.click(button('Download selected'));
+    expect(picker).toHaveBeenCalledWith({ mode: 'readwrite' });
+    await r.waitFor(() => [...document.querySelectorAll('.tx-row')].some((li) => li.classList.contains('done')));
+
+    const lists = sock.sent.filter((m) => m.op === 'list').map((m) => m.args as Record<string, unknown>);
+    expect(lists).toContainEqual(expect.objectContaining({ path: 'C:\\Users\\rahul\\Photos', offset: 0, limit: 500 }));
+    expect(lists).toContainEqual(expect.objectContaining({ path: 'C:\\Users\\rahul\\Photos\\2026', offset: 0, limit: 500 }));
+    expect(lists).toContainEqual(expect.objectContaining({ path: 'C:\\Users\\rahul\\Photos\\2026', offset: 1, limit: 500 }));
+    const sends = sock.sent.filter((m) => m.op === 'send').map((m) => (m.args as { path: string }).path);
+    expect(sends.sort()).toEqual(Object.keys(CONTENTS).sort());
+    expect(sock.sent.some((m) => m.op === 'zip')).toBe(false);
+
+    const read = (d: MemDir, name: string) => new TextDecoder().decode(d.files.get(name));
+    expect(read(root, 'a.txt')).toBe('older file'); // never overwritten…
+    expect(read(root, 'a (2).txt')).toBe('hello'); // …the new one gets " (2)"
+    const photos = root.dirs.get('Photos')!;
+    expect(read(photos, 'p1.jpg')).toBe('photo-1');
+    expect(read(photos.dirs.get('2026')!, 'p2.jpg')).toBe('photo-2');
+    expect(read(photos.dirs.get('2026')!, 'p3.jpg')).toBe('photo-3');
+    expect(text()).toContain('2 items → Downloads-here');
+    expect(text()).toContain('4 files');
+    expect(transferRemoved).toHaveLength(4);
+    await r.done();
+  });
+
+  it('without a folder picker, downloads selected files one by one and says folders need Chrome or Edge', async () => {
+    const saved: string[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    const r = await render('/devices');
+    const sock = await openHomeWithAgent(r, TREE, { ...CONTENTS, 'C:\\Users\\rahul\\b.txt': 'bee' });
+    sock.sent.length = 0;
+    await r.click(document.querySelector('input[aria-label="Select Photos"]'));
+    await r.click(document.querySelector('input[aria-label="Select a.txt"]'));
+    await r.click(document.querySelector('input[aria-label="Select b.txt"]'));
+    await r.click(button('Download selected'));
+    await r.waitFor(() => text().includes('Folders need Chrome or Edge on a computer — or use Save to Drive.'));
+    await r.waitFor(() => saved.length === 2);
+    expect(saved).toEqual(['a.txt', 'b.txt']);
+    expect(sock.sent.filter((m) => m.op === 'send').map((m) => (m.args as { path: string }).path)).toEqual(['C:\\Users\\rahul\\a.txt', 'C:\\Users\\rahul\\b.txt']);
+    expect(sock.sent.some((m) => m.op === 'list' && String((m.args as { path: string }).path).endsWith('Photos'))).toBe(false);
+    click.mockRestore();
     await r.done();
   });
 
