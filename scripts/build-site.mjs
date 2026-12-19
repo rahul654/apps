@@ -49,17 +49,24 @@ const prebuilt = existsSync(prebuiltRoot) ? readdirSync(prebuiltRoot).filter((na
 for (const name of prebuilt) if (apps.includes(name)) throw new Error(`${name} is both an app folder and prebuilt/${name}: keep one.`);
 const allApps = [...apps, ...prebuilt];
 
+// Apps that are built and served but deliberately have no card on the landing page (opened by
+// typing their URL). They must NOT have a card.
+const HIDDEN_APPS = new Set(['admin']);
+
 // The landing page must list exactly the apps that exist: a card for every app folder (and prebuilt
-// app), and no card for an app that was removed (its link would 404 on Pages).
+// app) except HIDDEN_APPS, and no card for an app that was removed (its link would 404 on Pages) or is hidden.
 {
+  for (const name of HIDDEN_APPS) if (!allApps.includes(name)) throw new Error(`HIDDEN_APPS lists ${name}, which is not an app: remove it from the list.`);
   const cards = new Set([...readFileSync(join(root, 'index.html'), 'utf8').matchAll(/href="\.\/([^"/]+)\/"/g)].map((m) => m[1]));
-  const missing = allApps.filter((a) => !cards.has(a));
+  const missing = allApps.filter((a) => !HIDDEN_APPS.has(a) && !cards.has(a));
   const stale = [...cards].filter((c) => !allApps.includes(c));
-  if (missing.length || stale.length) {
+  const hidden = [...cards].filter((c) => HIDDEN_APPS.has(c));
+  if (missing.length || stale.length || hidden.length) {
     console.error(
       `✖ index.html is out of date with the app folders.` +
         (missing.length ? `\n  Add a card for: ${missing.join(', ')}` : '') +
         (stale.length ? `\n  Remove the card for (no such app): ${stale.join(', ')}` : '') +
+        (hidden.length ? `\n  Remove the card for (hidden app, see HIDDEN_APPS): ${hidden.join(', ')}` : '') +
         `\n  Also update README.md and CLAUDE.md (see "Adding or removing an app").`,
     );
     process.exit(1);

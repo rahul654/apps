@@ -26,6 +26,13 @@ const PATHS = {
   chevronRight: 'M9 6l6 6-6 6',
   pencil: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4',
   admin: 'M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6zM9 12l2 2 4-4',
+  devices: 'M5 5h14a1 1 0 0 1 1 1v10H4V6a1 1 0 0 1 1-1zM2 19h20',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  folderPlus: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6',
+  refresh: 'M20 12a8 8 0 1 1-2.3-5.7L20 8M20 3v5h-5',
+  pause: 'M9 5v14M15 5v14',
+  kick: 'M15 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 8l5 5M22 8l-5 5',
+  home: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -956,3 +956,27 @@ describe('portfolio resume', () => {
     expect(live.filter((f) => f.name.startsWith('music-catalog-'))).toHaveLength(2);
   });
 });
+
+describe('devicesHub', () => {
+  const HUB = 'wss://example.ngrok-free.app/fs/ui';
+
+  it('hands the hub URL to a logged-in page only', () => {
+    const { gs, call } = setup({ props: { DEVICES_HUB_URL: HUB } });
+    expect(call({ action: 'devicesHub' })).toEqual({ ok: true, url: HUB });
+    expect(gs.post({ action: 'devicesHub' })).toEqual({ ok: false, error: 'invalid' });
+    expect(gs.post({ action: 'devicesHub', token: 'a.b.c' })).toEqual({ ok: false, error: 'invalid' });
+  });
+
+  it('trims the property and says not-configured when it is empty or missing', () => {
+    expect(setup({ props: { DEVICES_HUB_URL: `  ${HUB}\n` } }).call({ action: 'devicesHub' })).toEqual({ ok: true, url: HUB });
+    expect(setup({ props: { DEVICES_HUB_URL: '   ' } }).call({ action: 'devicesHub' })).toEqual({ ok: false, error: 'not-configured' });
+    expect(setup().call({ action: 'devicesHub' })).toEqual({ ok: false, error: 'not-configured' });
+  });
+
+  it('an expired token is refused', () => {
+    const clock = { now: 1_700_000_000_000 };
+    const { call } = setup({ clock, props: { DEVICES_HUB_URL: HUB } });
+    clock.now += SESSION + 1;
+    expect(call({ action: 'devicesHub' })).toEqual({ ok: false, error: 'expired' });
+  });
+});

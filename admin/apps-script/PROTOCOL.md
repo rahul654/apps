@@ -179,3 +179,19 @@ are checked like the rest and kept on save.
 
 Validators (Code.gs `parsePortfolio_`, `admin/src/lib/portfolio.ts`, `portfolio/src/lib/content.ts`) all accept the
 keys missing and return them filled with the defaults, so the three always agree on the clean shape.
+
+## Devices (added 2026-12-19)
+
+The admin page's **My Devices** tool (`#/devices`) talks to the file-share hub on laptop A over one WebSocket. The
+hub's address (an ngrok host) is never in the public page's code: the page asks this script for it only when the
+Devices tool opens, after login.
+
+- Property: `DEVICES_HUB_URL` (set by hand in Script properties, optional), e.g. `wss://<ngrok host>/fs/ui`.
+  Changing it needs no new deployment version.
+
+| action | token | body | reply |
+| --- | --- | --- | --- |
+| `devicesHub` | yes | | `{ok:true, url}` (the property, trimmed) · `not-configured` (empty or missing) |
+
+The page then opens `new WebSocket(url)` and sends `{t:'hello', token}` with the same admin token; the hub checks it
+with this script's `check` action. Socket messages, transfers and encryption are in the file-share-drive project's `SPEC.md` (private repo); the page side is `admin/src/store/devices.ts`, `src/lib/transfer.ts` and `src/lib/fileShareCrypto.ts`.

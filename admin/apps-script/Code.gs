@@ -33,6 +33,8 @@
  *   RESUME_NAME            the shown file name of the current resume.
  *   RESUME_SIZE            its size in bytes.
  *   RESUME_UPDATED_AT      ISO time of its upload.
+ *   DEVICES_HUB_URL        set by hand (optional): the My Devices hub's WebSocket address, e.g.
+ *                          wss://<ngrok host>/fs/ui. Only handed to a logged-in admin page (devicesHub).
  * Change the documents through the admin page, not by editing the files in Drive: replies are
  * cached by revision, and a hand edit doesn't change the revision.
  *
@@ -77,6 +79,8 @@
  *                                            | invalid-file (+ "message": empty, not base64 or not a PDF)
  *                                            | too-large (over 5 MB decoded)
  *     {"action":"portfolioResumeDelete"}   → {"ok":true} (resume is null afterwards)
+ *     {"action":"devicesHub"}              → {"ok":true,"url":"wss://…/fs/ui"} (DEVICES_HUB_URL)
+ *                                            | not-configured (the property is empty or missing)
  *
  * Backups: before every overwrite the current file is copied into "backups" as
  * <prefix>-<its revision>-<yyyyMMdd-HHmmss, UTC>.json (music-catalog-…, portfolio-…) with
@@ -214,6 +218,7 @@ function route_(req) {
   if (!auth.ok) return auth;
   if (req.action === 'portfolioResumeUpload') return resumeUpload_(req.name, req.data);
   if (req.action === 'portfolioResumeDelete') return resumeDelete_();
+  if (req.action === 'devicesHub') return devicesHub_();
   if (!target) return { ok: false, error: 'bad-request' };
   var doc = target.doc;
   switch (target.op) {
@@ -240,6 +245,13 @@ function documentAction_(action) {
     for (var i = 0; i < DOCUMENT_OPS.length; i++) if (action === doc.key + DOCUMENT_OPS[i]) return { doc: doc, op: DOCUMENT_OPS[i] };
   }
   return null;
+}
+
+/** The My Devices hub address (token only): kept out of the public page's code. */
+function devicesHub_() {
+  var url = String(PropertiesService.getScriptProperties().getProperty('DEVICES_HUB_URL') || '').trim();
+  if (!url) return { ok: false, error: 'not-configured' };
+  return { ok: true, url: url };
 }
 
 // ---------------------------------------------------------------- password and tokens

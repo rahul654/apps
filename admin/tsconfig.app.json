@@ -19,5 +19,6 @@
     "noUncheckedSideEffectImports": true,
     "resolveJsonModule": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/lib/fileShareCrypto.test.ts", "src/lib/transfer.test.ts"]
 }

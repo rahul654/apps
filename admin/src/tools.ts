@@ -8,7 +8,7 @@ export type Tool = {
   short: string;
   description: string;
   icon: IconName;
-  /** The public page it edits, shown as a tag. */
+  /** The public page it edits (or what it reaches), shown as a tag. */
   page: string;
 };
 
@@ -28,5 +28,13 @@ export const TOOLS: readonly Tool[] = [
     description: 'Every section of the portfolio, plus the resume PDF.',
     icon: 'portfolio',
     page: '/apps/portfolio/',
+  },
+  {
+    path: '/devices',
+    title: 'My Devices',
+    short: 'Devices',
+    description: 'Your joined laptops: online status, files, uploads and downloads, kick or pause.',
+    icon: 'devices',
+    page: 'file-share hub',
   },
 ];

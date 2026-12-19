@@ -4,6 +4,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { Icon } from './components/Icon';
 import { SCRIPT_URL } from './lib/env';
 import { useGlide } from './lib/motion/motion';
+import { DevicesPage } from './pages/DevicesPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MusicPage } from './pages/MusicPage';
@@ -117,6 +118,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/music" element={<MusicPage />} />
           <Route path="/portfolio" element={<PortfolioPage />} />
+          <Route path="/devices" element={<DevicesPage />} />
           <Route
             path="*"
             element={
