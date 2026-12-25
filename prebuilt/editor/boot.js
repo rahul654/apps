@@ -1,8 +1,8 @@
 // Starts an encrypted app (see tools/encrypt-app.mjs in the private apps repo). The site's password
 // gate starts this module after the password is accepted; it gets the app key from the gate, hands
 // it to sw.js (which decrypts every file as it loads) and then loads the app's own entry module.
-const ENTRY = "./assets/index-68eXmp0A.js";
-const CSS = ["./assets/index-DSPRilEw.css"];
+const ENTRY = "./assets/index-80O4O5ha.js";
+const CSS = ["./assets/index-CjioaOdZ.css"];
 const RELOADED = 'apps-boot:reloaded';
 const RETRIED = 'apps-boot:key-retried';
 
