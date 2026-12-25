@@ -10,6 +10,7 @@ A single git repo holding several small web apps, published together on GitHub P
 | https://rahul654.github.io/apps/filetools/ | PDF editor and organiser, OCR (image to text, searchable PDFs), image compressor/converter, QR generator/scanner, all processed in the browser | [filetools/](filetools/) |
 | https://rahul654.github.io/apps/recorder/ | Screen and webcam recorder with a local library, trim and export, plus annotated screenshots | private (encrypted build in [prebuilt/](prebuilt/)) |
 | https://rahul654.github.io/apps/editor/ | Photo and video editor: filters, text, stickers, collages, a multi-track timeline, lyrics and ready-made videos; everything stays in the browser | private (encrypted build in [prebuilt/](prebuilt/)) |
+| https://rahul654.github.io/apps/study/ | Programming lessons by subject (languages, frameworks, databases, AWS, system design) with a search through all of them and practice questions | private (encrypted build in [prebuilt/](prebuilt/)) |
 | https://rahul654.github.io/apps/whiteboard/ | Excalidraw-based whiteboard and diagrams: boards library with previews, templates, Mermaid to diagram, PNG/SVG/.excalidraw export and backup, stored in IndexedDB | [whiteboard/](whiteboard/) |
 | https://rahul654.github.io/apps/apiclient/ | Postman-style API client with optional Google Drive sync | private (encrypted build in [prebuilt/](prebuilt/)) |
 | https://rahul654.github.io/apps/drop/ | Phone ⇄ laptop file and text transfer over WebRTC: pair with two QR codes (compact codes, no signalling server), direct encrypted data channel, any file size, progress/cancel, previews | [drop/](drop/) |
@@ -33,6 +34,7 @@ The home page and most apps are open to everyone. These ask for a password, **ea
 | API Client | **apps-gate** → `PASSWORD_APICLIENT` |
 | Recorder | **apps-gate** → `PASSWORD_RECORDER` |
 | Photo and Video Editor | **apps-gate** → `PASSWORD_EDITOR` |
+| Study | **apps-gate** → `PASSWORD_STUDY` |
 | Files (only uploading, adding text and deleting) | Apps Script **file-app** → `UPLOAD_PASSWORD` (see [Files](#files)) |
 | Admin | Apps Script **apps-admin** → `ADMIN_PASSWORD` (see [Admin](#admin)) |
 
@@ -40,7 +42,7 @@ The home page and most apps are open to everyone. These ask for a password, **ea
 
 https://script.google.com → open the script → **Project Settings** (⚙) → **Script properties** → edit the property → **Save script properties**. It works at once, with nothing to deploy, and signs everyone out of that app only.
 
-**What the gate protects.** API Client, Recorder and the Photo and Video Editor are published encrypted (their source is in a private repo), and each has its own key, so their files are unreadable without that app's password. Drop's password only keeps casual visitors out: GitHub Pages serves its files to anyone who asks for them directly.
+**What the gate protects.** API Client, Recorder, the Photo and Video Editor and Study are published encrypted (their source is in a private repo), and each has its own key, so their files are unreadable without that app's password. Drop's password only keeps casual visitors out: GitHub Pages serves its files to anyone who asks for them directly.
 
 ### Cloudflare
 
@@ -66,7 +68,7 @@ The pages never call the Google scripts directly. They call a **Cloudflare Worke
 
 ### Check that it works
 
-1. Open the `/exec` URL in a browser: `{"ok":false,"error":"bad-request"}` (it wants the key). With `?k=<PROXY_KEY>` at the end it says `{"ok":true,"service":"apps-gate","apps":["apiclient","drop","editor","recorder"]}`; a missing app has no password yet. A Google sign-in page means step 4 wasn't "Anyone".
+1. Open the `/exec` URL in a browser: `{"ok":false,"error":"bad-request"}` (it wants the key). With `?k=<PROXY_KEY>` at the end it says `{"ok":true,"service":"apps-gate","apps":["apiclient","drop","editor","recorder","study"]}`; a missing app has no password yet. A Google sign-in page means step 4 wasn't "Anyone".
 2. From a terminal:
    ```bash
    curl -s -d '{"action":"login","app":"drop","password":"wrong"}' https://apps.rahul654.workers.dev/gate
