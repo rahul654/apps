@@ -109,7 +109,7 @@ describe('login and tokens', () => {
     const [exp, version, sig] = token.split('.');
     const later = `${Number(exp) + SESSION}.${version}.${sig}`;
     expect(gs.post({ action: 'check', token: later })).toEqual({ ok: false, error: 'invalid' });
-    expect(gs.post({ action: 'check', token: `${exp}.${version}.${sig.slice(0, -1)}A` }).error).toBe('invalid');
+    expect(gs.post({ action: 'check', token: `${exp}.${version}.${sig.slice(0, -1)}${sig.endsWith('A') ? 'B' : 'A'}` }).error).toBe('invalid');
   });
 
   it('every admin action needs a valid token', () => {
@@ -979,4 +979,24 @@ describe('devicesHub', () => {
     clock.now += SESSION + 1;
     expect(call({ action: 'devicesHub' })).toEqual({ ok: false, error: 'expired' });
   });
+});
+
+it('with PROXY_KEY only the proxy is answered, and wrong passwords count per visitor', () => {
+  const gs = loadAdminScript({ password: PASSWORD });
+  gs.props.set('PROXY_KEY', 'proxy-key');
+  const via = (body, v = 'a'.repeat(16)) => gs.post(body, { k: 'proxy-key', v });
+  const login = (password, v) => via({ action: 'login', password }, v);
+  // Without the key, or with a wrong one, nothing is answered: no login, no ping, no status.
+  for (const params of [{}, { k: 'wrong' }, { k: '' }]) {
+    expect(gs.get(params).error).toBe('bad-request');
+    expect(gs.post({ action: 'ping' }, params).error).toBe('bad-request');
+    expect(gs.post({ action: 'login', password: PASSWORD }, params).error).toBe('bad-request');
+  }
+  // Ten wrong passwords lock that visitor only.
+  for (let i = 0; i < 10; i++) expect(login('nope').error).toBe('wrong-password');
+  expect(login(PASSWORD).error).toBe('locked');
+  expect(login(PASSWORD, 'b'.repeat(16)).ok).toBe(true);
+  // Everyone together: 300.
+  for (let i = 0; i < 300; i++) login('nope', String(i).padStart(16, '0'));
+  expect(login(PASSWORD, 'c'.repeat(16)).error).toBe('locked');
 });

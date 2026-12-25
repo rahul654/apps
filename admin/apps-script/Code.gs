@@ -97,6 +97,8 @@
 var SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
 var MAX_FAILS = 30; // wrong passwords allowed…
 var FAIL_WINDOW_S = 600; // …within 10 minutes; then every login waits
+var MAX_FAILS_VISITOR = 10; // the same per visitor, when the Cloudflare Worker says who is asking…
+var MAX_FAILS_ALL = 300; // …and then this many from everyone together
 var KEEP_BACKUPS = 20; // per document
 var MAX_LIST_ITEMS = 50; // any list in the portfolio
 var CACHE_CHUNK_CHARS = 30000; // CacheService holds ≤ 100 KB per key; 30,000 chars stay under it even at 3 bytes each
@@ -176,11 +178,13 @@ function setup() {
   Logger.log('Portfolio revision: ' + revision_(DOCUMENTS.portfolio));
 }
 
-function doGet() {
+function doGet(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   return json_({ ok: true, service: 'apps-admin', configured: Boolean(password_()) });
 }
 
 function doPost(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   var req;
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '');
@@ -258,6 +262,38 @@ function devicesHub_() {
 // Same scheme as gate/apps-script.gs and files/apps-script/Code.gs.
 // Token = "<expiry ms>.<password version>.<HMAC>".
 
+/**
+ * True when the request may be answered. With the PROXY_KEY Script property set, only the
+ * Cloudflare Worker in front of this script knows the key, so a direct call to the /exec URL gets
+ * nothing. The Worker also sends a short hash of the visitor's address (never the address itself),
+ * which lets wrong passwords be counted per visitor. Without the property anyone may call.
+ */
+var visitor_ = '';
+function allowed_(e) {
+  var key = PropertiesService.getScriptProperties().getProperty('PROXY_KEY');
+  if (!key) return true;
+  var params = (e && e.parameter) || {};
+  if (!sameText_(String(params.k || ''), key)) return false;
+  visitor_ = /^[0-9a-f]{16}$/.test(String(params.v || '')) ? String(params.v) : '';
+  return true;
+}
+
+/** Wrong passwords counted under name: this visitor's own count, and everyone's together. */
+function tooManyFails_(cache, name) {
+  if (visitor_ && Number(cache.get(name + ':' + visitor_) || 0) >= MAX_FAILS_VISITOR) return true;
+  return Number(cache.get(name) || 0) >= (visitor_ ? MAX_FAILS_ALL : MAX_FAILS);
+}
+
+function countFail_(cache, name) {
+  var keys = visitor_ ? [name, name + ':' + visitor_] : [name];
+  for (var i = 0; i < keys.length; i++) cache.put(keys[i], String(Number(cache.get(keys[i]) || 0) + 1), FAIL_WINDOW_S);
+}
+
+function clearFails_(cache, name) {
+  cache.remove(name);
+  if (visitor_) cache.remove(name + ':' + visitor_);
+}
+
 function login_(password) {
   var expected = password_();
   if (!expected) return { ok: false, error: 'not-configured' };
@@ -265,13 +301,12 @@ function login_(password) {
   lock.waitLock(20000);
   try {
     var cache = CacheService.getScriptCache();
-    var fails = Number(cache.get('admin:fails') || 0);
-    if (fails >= MAX_FAILS) return { ok: false, error: 'locked' };
+    if (tooManyFails_(cache, 'admin:fails')) return { ok: false, error: 'locked' };
     if (!sameText_(password, expected)) {
-      cache.put('admin:fails', String(fails + 1), FAIL_WINDOW_S);
+      countFail_(cache, 'admin:fails');
       return { ok: false, error: 'wrong-password' };
     }
-    cache.remove('admin:fails');
+    clearFails_(cache, 'admin:fails');
     var secret = secret_(true);
     var body = Date.now() + SESSION_MS + '.' + version_(secret, expected);
     return { ok: true, token: body + '.' + sign_(secret, body), ttl: SESSION_MS };

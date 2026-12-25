@@ -42,23 +42,34 @@ https://script.google.com → open the script → **Project Settings** (⚙) →
 
 **What the gate protects.** API Client, Recorder and the Photo and Video Editor are published encrypted (their source is in a private repo), and each has its own key, so their files are unreadable without that app's password. Drop's password only keeps casual visitors out: GitHub Pages serves its files to anyone who asks for them directly.
 
+### Cloudflare
+
+The pages never call the Google scripts directly. They call a **Cloudflare Worker**, `https://apps.rahul654.workers.dev` (`/gate`, `/files` and `/admin`, the last one also for Music and Portfolio), which passes the request on to the right script. It keeps people from using up the scripts' daily Google limits, guessing passwords or locking everyone out:
+
+- **Limits per visitor and minute:** 10 logins, 400 upload steps, 120 other requests.
+- **The scripts' addresses are secret.** They and the key the scripts ask for (Script property `PROXY_KEY` in all three) are secrets of the Worker. A script refuses every request without the key. Never put a script address or the key in this repo.
+- **Viewing and downloading files** still comes straight from Google Drive.
+- The Worker's code and deploy steps are in the private repo, `cloudflare/`.
+- **A new script address** (Deploy → **New deployment**) goes into the Worker's secret `GATE_BACKEND`, `FILES_BACKEND` or `ADMIN_BACKEND`, not into this repo. A **New version** of the same deployment keeps the address.
+- **A new key:** change `PROXY_KEY` in the Worker and in all three scripts; the apps can't reach a script until both match.
+
 ### Set up the Apps Script (once, ~5 minutes)
 
 1. Go to https://script.google.com → **New project**. Name it e.g. `apps-gate`.
 2. Delete what's in `Code.gs` and paste the whole of [gate/apps-script.gs](gate/apps-script.gs). Press **Save** (💾).
-3. **Project Settings** (⚙ on the left) → **Script properties** → add one property per locked app (the table above), and `BUNDLE_KEY` = the 43-character key the private repo encrypts with (its `BUNDLE_KEY` secret) → **Save script properties**.
+3. **Project Settings** (⚙ on the left) → **Script properties** → add one property per locked app (the table above), and `BUNDLE_KEY` = the 43-character key the private repo encrypts with (its `BUNDLE_KEY` secret), and `PROXY_KEY` = the Worker's key ([Cloudflare](#cloudflare)) → **Save script properties**.
 4. **Deploy → New deployment** → ⚙ next to "Select type" → **Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone** (not "Anyone with Google account")
    - **Deploy**. Google asks to authorise: choose your account → *Advanced* → *Go to apps-gate (unsafe)* → **Allow**. ("Unsafe" only means Google hasn't reviewed your own script.)
-5. Copy the **Web app URL** (`https://script.google.com/macros/s/…/exec`) and put it in [gate/config.js](gate/config.js) as `GATE_URL`. Commit and push.
+5. Copy the **Web app URL** (`https://script.google.com/macros/s/…/exec`) and save it as the Worker's secret `GATE_BACKEND`. [gate/config.js](gate/config.js) holds the Worker's address, never the script's.
 
 ### Check that it works
 
-1. Open the `/exec` URL in a browser: `{"ok":true,"service":"apps-gate","apps":["apiclient","drop","editor","recorder"]}`. A missing app has no password yet; a Google sign-in page means step 4 wasn't "Anyone".
-2. From a terminal (`-L` follows Google's redirect):
+1. Open the `/exec` URL in a browser: `{"ok":false,"error":"bad-request"}` (it wants the key). With `?k=<PROXY_KEY>` at the end it says `{"ok":true,"service":"apps-gate","apps":["apiclient","drop","editor","recorder"]}`; a missing app has no password yet. A Google sign-in page means step 4 wasn't "Anyone".
+2. From a terminal:
    ```bash
-   curl -sL -H 'Content-Type: text/plain' -d '{"action":"login","app":"drop","password":"wrong"}' '<web app URL>'
+   curl -s -d '{"action":"login","app":"drop","password":"wrong"}' https://apps.rahul654.workers.dev/gate
    # {"ok":false,"error":"wrong"}
    ```
 3. Open a locked app in a private window: a wrong password says "That password isn't right", the right one opens it, and the other locked apps still ask for theirs.
@@ -67,7 +78,7 @@ https://script.google.com → open the script → **Project Settings** (⚙) →
 
 - **Locking or opening an app of this repo:** `LOCKED_APPS` in [gate/inject.mjs](gate/inject.mjs), plus a `PASSWORD_<APP>` property.
 - **Editing the script's code** (not a password) needs **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. The URL stays the same.
-- **30 wrong passwords within 10 minutes** pause that app's logins for 10 minutes, for everyone. Apps Script never tells the script who is asking, so it can't block one visitor or IP address.
+- **10 wrong passwords within 10 minutes** pause that app's logins for that visitor only, for 10 minutes. 300 wrong ones from everyone together pause them for everyone.
 - `SIGNING_SECRET` appears in Script properties after the first login. Leave it alone; deleting it logs everyone out.
 - **Trying it locally:** `npm run build`, then `GATE_PASSWORDS=drop=test-1 npm run gate:mock` (a stand-in for the script on port 4335), set `GATE_URL` in `_site/gate/config.js` to `http://localhost:4335/exec`, and `npm run preview`.
 
@@ -86,19 +97,20 @@ It needs its own Apps Script, separate from the gate's: [files/apps-script/Code.
 3. **Project Settings** (⚙) → **Script properties** → **Add script property**:
    - `UPLOAD_PASSWORD` = the password for uploading and deleting (required)
    - `LIMIT_MB` = `1024` (optional; 1024 is the default, i.e. 1 GB)
+   - `PROXY_KEY` = the Worker's key ([Cloudflare](#cloudflare))
    - **Save script properties**.
 4. Back in the editor, choose the function **`setup`** in the toolbar and press **Run**. Google asks for permission: your account → *Advanced* → *Go to files-app (unsafe)* → **Allow** ("unsafe" only means Google hasn't reviewed your own script). It creates the folder **My Drive › files-app-uploads**, shared "anyone with the link can view". The log shows its link.
 5. **Deploy → New deployment** → ⚙ → **Web app**: Execute as **Me**, Who has access **Anyone** → **Deploy**.
-6. Copy the **Web app URL** (`https://script.google.com/macros/s/…/exec`) into [files/src/config.ts](files/src/config.ts) as `FILES_URL`. Commit and push.
+6. Copy the **Web app URL** (`https://script.google.com/macros/s/…/exec`) and save it as the Worker's secret `FILES_BACKEND`. [files/src/config.ts](files/src/config.ts) holds the Worker's address, never the script's.
 
 ### Check that it works
 
-1. Open the `/exec` URL: `{"ok":true,"service":"files","configured":true}`. `configured:false` means `UPLOAD_PASSWORD` is missing.
-2. From a terminal (`-L` follows Google's redirect):
+1. Open the `/exec` URL with `?k=<PROXY_KEY>` at the end: `{"ok":true,"service":"files","configured":true}`. `configured:false` means `UPLOAD_PASSWORD` is missing.
+2. From a terminal:
    ```bash
-   curl -sL -H 'Content-Type: text/plain' -d '{"action":"list"}' '<web app URL>'
+   curl -s -d '{"action":"list"}' https://apps.rahul654.workers.dev/files
    # {"ok":true,"items":[],"used":0,"limit":1073741824}
-   curl -sL -H 'Content-Type: text/plain' -d '{"action":"login","password":"<upload password>"}' '<web app URL>'
+   curl -s -d '{"action":"login","password":"<upload password>"}' https://apps.rahul654.workers.dev/files
    # {"ok":true,"token":"…","ttl":43200000}
    ```
 3. On the site: **⬆ Upload** → the password → attach a few files with 📎 (they go smallest first) and send a text. Open the page in a private window: everything is there without any login.
@@ -123,7 +135,7 @@ It needs its own Apps Script, separate from the gate's: [files/apps-script/Code.
 - Files you add to the folder **in Google Drive itself** show up too. They count toward the limit, and the page can delete them.
 - Right after an upload, Google may need a minute to make the thumbnail and to process a video. Until then the card shows an icon and the player says it's still processing.
 - An unfinished upload holds its space for 24 hours, or until you cancel it with ✕.
-- 30 wrong passwords within 10 minutes pause all logins for 10 minutes.
+- 10 wrong passwords within 10 minutes pause that visitor's logins for 10 minutes; 300 from everyone together pause them for everyone.
 - **Trying it locally:** `cd files && FILES_PASSWORD=test-pass npm run mock` (a stand-in for the script on port 4336, with an in-memory Drive), then `VITE_FILES_URL=http://localhost:4336/exec VITE_FILES_MEDIA=http://localhost:4336 npm run dev`.
 
 ---
@@ -149,6 +161,7 @@ https://rahul654.github.io/apps/admin/ is the admin area. It has **its own admin
 - The list is kept in a **private** Google Drive folder, **apps-admin** (not shared with anyone; only the script, running as the owner, reads and writes it), with a copy of every earlier version in `apps-admin/backups` (the newest 20).
 - **Change the admin password:** script.google.com → apps-admin → Project Settings → Script properties → `ADMIN_PASSWORD`. It works at once and signs every device out.
 - **Changing the script's code:** paste the new [admin/apps-script/Code.gs](admin/apps-script/Code.gs), then Deploy → Manage deployments → ✏️ → Version: New version → Deploy. The URL stays the same.
+- **Its address is secret:** the page calls it through [Cloudflare](#cloudflare) (Worker secret `ADMIN_BACKEND`, Script property `PROXY_KEY`).
 - **Trying it locally:** `cd admin && ADMIN_PASSWORD=test-pass npm run mock -- --seed ../music/src/data/catalog.json`, then `VITE_ADMIN_URL=http://localhost:4339/exec npm run dev`.
 - Protocol: [admin/apps-script/PROTOCOL.md](admin/apps-script/PROTOCOL.md).
 

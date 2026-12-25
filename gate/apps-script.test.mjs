@@ -153,3 +153,23 @@ test('an app’s bundle key comes only with its own password or token', () => {
   const plain = loadAppsScript({ passwords: { drop: 'secret-pass' } });
   assert.equal('key' in login(plain, 'secret-pass'), false);
 });
+
+test('with PROXY_KEY only the proxy is answered, and wrong passwords count per visitor', () => {
+  const gs = loadAppsScript({ passwords: { drop: 'secret-pass' } });
+  gs.props.set('PROXY_KEY', 'proxy-key');
+  const via = (body, v = 'a'.repeat(16)) => gs.post(body, { k: 'proxy-key', v });
+  const login = (password, v) => via({ action: 'login', app: 'drop', password }, v);
+  // Without the key, or with a wrong one, nothing is answered: no login, no ping, no status.
+  for (const params of [{}, { k: 'wrong' }, { k: '' }]) {
+    assert.equal(gs.get(params).error, 'bad-request');
+    assert.equal(gs.post({ action: 'ping' }, params).error, 'bad-request');
+    assert.equal(gs.post({ action: 'login', app: 'drop', password: 'secret-pass' }, params).error, 'bad-request');
+  }
+  // Ten wrong passwords lock that visitor only.
+  for (let i = 0; i < 10; i++) assert.equal(login('nope').error, 'wrong');
+  assert.equal(login('secret-pass').error, 'too-many');
+  assert.equal(login('secret-pass', 'b'.repeat(16)).ok, true);
+  // Everyone together: 300.
+  for (let i = 0; i < 300; i++) login('nope', String(i).padStart(16, '0'));
+  assert.equal(login('secret-pass', 'c'.repeat(16)).error, 'too-many');
+});

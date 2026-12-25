@@ -13,6 +13,8 @@
  *                    Drive, shared "anyone with the link can view"). Set it yourself to use
  *                    another folder.
  *   SIGNING_SECRET   made by the script; signs the 12-hour login tokens. Don't share it.
+ *   PROXY_KEY        optional. The key of the Cloudflare Worker in front of this script (README.md
+ *                    "Cloudflare"). Once set, calls without it are refused.
  * Editing THIS CODE needs Deploy → Manage deployments → edit → Version: New version.
  *
  * Requests are POSTs with a JSON text body (text/plain, so browsers send them without a CORS
@@ -43,6 +45,8 @@
 var SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours; the page says "12 hours" too
 var MAX_FAILS = 30; // wrong passwords allowed…
 var FAIL_WINDOW_S = 600; // …within 10 minutes; then every login waits
+var MAX_FAILS_VISITOR = 10; // the same per visitor, when the Cloudflare Worker says who is asking…
+var MAX_FAILS_ALL = 300; // …and then this many from everyone together
 var DEFAULT_LIMIT_MB = 1024;
 var CHUNK_BYTES = 8 * 1024 * 1024; // largest chunk accepted (32 × 256 KiB)
 var CHUNK_UNIT = 256 * 1024; // Drive needs every chunk but the last to be a multiple of this
@@ -64,11 +68,13 @@ function setup() {
   Logger.log('Files in it: ' + listFiles_(id).length);
 }
 
-function doGet() {
+function doGet(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   return json_({ ok: true, service: 'files', configured: Boolean(password_()) });
 }
 
 function doPost(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   var req;
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '');
@@ -118,6 +124,38 @@ function route_(req) {
 // ---------------------------------------------------------------- password and tokens
 // Same scheme as gate/apps-script.gs. Token = "<expiry ms>.<password version>.<HMAC>".
 
+/**
+ * True when the request may be answered. With the PROXY_KEY Script property set, only the
+ * Cloudflare Worker in front of this script knows the key, so a direct call to the /exec URL gets
+ * nothing. The Worker also sends a short hash of the visitor's address (never the address itself),
+ * which lets wrong passwords be counted per visitor. Without the property anyone may call.
+ */
+var visitor_ = '';
+function allowed_(e) {
+  var key = PropertiesService.getScriptProperties().getProperty('PROXY_KEY');
+  if (!key) return true;
+  var params = (e && e.parameter) || {};
+  if (!sameText_(String(params.k || ''), key)) return false;
+  visitor_ = /^[0-9a-f]{16}$/.test(String(params.v || '')) ? String(params.v) : '';
+  return true;
+}
+
+/** Wrong passwords counted under name: this visitor's own count, and everyone's together. */
+function tooManyFails_(cache, name) {
+  if (visitor_ && Number(cache.get(name + ':' + visitor_) || 0) >= MAX_FAILS_VISITOR) return true;
+  return Number(cache.get(name) || 0) >= (visitor_ ? MAX_FAILS_ALL : MAX_FAILS);
+}
+
+function countFail_(cache, name) {
+  var keys = visitor_ ? [name, name + ':' + visitor_] : [name];
+  for (var i = 0; i < keys.length; i++) cache.put(keys[i], String(Number(cache.get(keys[i]) || 0) + 1), FAIL_WINDOW_S);
+}
+
+function clearFails_(cache, name) {
+  cache.remove(name);
+  if (visitor_) cache.remove(name + ':' + visitor_);
+}
+
 function login_(password) {
   var expected = password_();
   if (!expected) return { ok: false, error: 'not-configured' };
@@ -125,13 +163,12 @@ function login_(password) {
   lock.waitLock(20000);
   try {
     var cache = CacheService.getScriptCache();
-    var fails = Number(cache.get('files:fails') || 0);
-    if (fails >= MAX_FAILS) return { ok: false, error: 'too-many' };
+    if (tooManyFails_(cache, 'files:fails')) return { ok: false, error: 'too-many' };
     if (!sameText_(password, expected)) {
-      cache.put('files:fails', String(fails + 1), FAIL_WINDOW_S);
+      countFail_(cache, 'files:fails');
       return { ok: false, error: 'wrong' };
     }
-    cache.remove('files:fails');
+    clearFails_(cache, 'files:fails');
     var secret = secret_(true);
     var body = Date.now() + SESSION_MS + '.' + version_(secret, expected);
     return { ok: true, token: body + '.' + sign_(secret, body), ttl: SESSION_MS };

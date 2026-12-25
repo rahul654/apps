@@ -17,6 +17,9 @@
  *   {"action":"ping"}                           → {"ok":true} (wakes the script up while the user types)
  * Opening the /exec URL in a browser (GET) lists the apps that have a password set.
  *
+ * The site calls this script through a Cloudflare Worker (README.md "Cloudflare"). PROXY_KEY in Script
+ * properties is the key only that Worker has; once it is set, calls without it are refused.
+ *
  * Token = "<expiry ms>.<password version>.<signature>". The signature is an HMAC over the app's
  * name and the rest, with a random secret this script makes on first use and keeps in Script
  * properties (SIGNING_SECRET), so a token can't be made or edited without it and opens one app
@@ -31,12 +34,16 @@
 var SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours; the lock screen text says "12 hours" too
 var MAX_FAILS = 30; // wrong passwords allowed in a row…
 var FAIL_WINDOW_S = 600; // …within 10 minutes of each other; then every login waits
+var MAX_FAILS_VISITOR = 10; // the same per visitor, when the Cloudflare Worker says who is asking…
+var MAX_FAILS_ALL = 300; // …and then this many from everyone together
 
-function doGet() {
+function doGet(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   return json_({ ok: true, service: 'apps-gate', apps: configuredApps_() });
 }
 
 function doPost(e) {
+  if (!allowed_(e)) return json_({ ok: false, error: 'bad-request' });
   var req;
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '');
@@ -52,6 +59,38 @@ function doPost(e) {
   return json_({ ok: false, error: 'bad-request' });
 }
 
+/**
+ * True when the request may be answered. With the PROXY_KEY Script property set, only the
+ * Cloudflare Worker in front of this script knows the key, so a direct call to the /exec URL gets
+ * nothing. The Worker also sends a short hash of the visitor's address (never the address itself),
+ * which lets wrong passwords be counted per visitor. Without the property anyone may call.
+ */
+var visitor_ = '';
+function allowed_(e) {
+  var key = PropertiesService.getScriptProperties().getProperty('PROXY_KEY');
+  if (!key) return true;
+  var params = (e && e.parameter) || {};
+  if (!sameText_(String(params.k || ''), key)) return false;
+  visitor_ = /^[0-9a-f]{16}$/.test(String(params.v || '')) ? String(params.v) : '';
+  return true;
+}
+
+/** Wrong passwords counted under name: this visitor's own count, and everyone's together. */
+function tooManyFails_(cache, name) {
+  if (visitor_ && Number(cache.get(name + ':' + visitor_) || 0) >= MAX_FAILS_VISITOR) return true;
+  return Number(cache.get(name) || 0) >= (visitor_ ? MAX_FAILS_ALL : MAX_FAILS);
+}
+
+function countFail_(cache, name) {
+  var keys = visitor_ ? [name, name + ':' + visitor_] : [name];
+  for (var i = 0; i < keys.length; i++) cache.put(keys[i], String(Number(cache.get(keys[i]) || 0) + 1), FAIL_WINDOW_S);
+}
+
+function clearFails_(cache, name) {
+  cache.remove(name);
+  if (visitor_) cache.remove(name + ':' + visitor_);
+}
+
 function login_(app, password) {
   var expected = password_(app);
   if (!expected) return { ok: false, error: 'not-configured' };
@@ -60,13 +99,12 @@ function login_(app, password) {
   try {
     var cache = CacheService.getScriptCache();
     var failsKey = 'gate:fails:' + app; // counted per app: guessing at one doesn't lock the others
-    var fails = Number(cache.get(failsKey) || 0);
-    if (fails >= MAX_FAILS) return { ok: false, error: 'too-many' };
+    if (tooManyFails_(cache, failsKey)) return { ok: false, error: 'too-many' };
     if (!sameText_(password, expected)) {
-      cache.put(failsKey, String(fails + 1), FAIL_WINDOW_S);
+      countFail_(cache, failsKey);
       return { ok: false, error: 'wrong' };
     }
-    cache.remove(failsKey);
+    clearFails_(cache, failsKey);
     var secret = secret_(true);
     var exp = Date.now() + SESSION_MS;
     var body = exp + '.' + version_(secret, app, expected);

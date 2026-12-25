@@ -1,9 +1,9 @@
 // Constants shared by the page and the build (vite.config.ts → scripts/prerender.ts). No browser APIs and
 // no import.meta.env here, so Node can load it at build time.
 
-/** The apps-admin Google Apps Script web app (ends in /exec), deployed from admin/apps-script/Code.gs. */
+/** The Cloudflare Worker in front of the apps-admin Google Apps Script. Never put the script's own address here. */
 export const DEFAULT_SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbyprj1JMU1h2pSJSs7MO6sx9M8yu45yypcHMqKoYzTR9l2SUBOCvQi_YX8cvSwqJyGX/exec';
+  'https://apps.rahul654.workers.dev/admin';
 
 /** Where this app is published: the canonical URL in the built HTML and the sitemap. */
 export const SITE_URL = 'https://rahul654.github.io/apps/portfolio/';

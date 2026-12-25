@@ -272,8 +272,8 @@ export function loadFilesScript({ password, props: extra = {}, clock, drive = ne
     drive,
     props,
     logs,
-    get: () => parse(sandbox.doGet({})),
-    post: (body) => parse(sandbox.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } })),
+    get: (parameter = {}) => parse(sandbox.doGet({ parameter })),
+    post: (body, parameter = {}) => parse(sandbox.doPost({ parameter, postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } })),
     run: (fn) => sandbox[fn](),
   };
 }

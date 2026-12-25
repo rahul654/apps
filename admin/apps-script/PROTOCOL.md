@@ -6,10 +6,13 @@ music page (`music/src/lib/catalog.ts`). Change it only together with all three.
 ## Deployment
 
 - One Apps Script project, **apps-admin**, in the site owner's Google account, deployed as a web app:
-  *Execute as: Me*, *Who has access: Anyone*. Its `/exec` URL goes in `admin/src/config.ts` (`ADMIN_URL`) and
-  `music/src/config.ts` (`MUSIC_CATALOG_URL`). Empty string = not set up.
+  *Execute as: Me*, *Who has access: Anyone*. Its `/exec` URL is a secret of the Cloudflare Worker
+  (`ADMIN_BACKEND`), never in this repo. `admin/src/config.ts` (`ADMIN_URL`), `music/src/config.ts`
+  (`MUSIC_CATALOG_URL`) and `portfolio/src/site.ts` hold the Worker's address. Empty string = not set up.
 - Script properties:
   - `ADMIN_PASSWORD` (required): the admin password. Changing it signs every device out (password version in the token).
+  - `PROXY_KEY`: the Worker's key. When set, a request without it in `?k=` gets `bad-request`; `?v=` is the Worker's
+    16-hex-digit hash of the visitor, used to count wrong passwords.
   - `SIGNING_SECRET`: made on first login; signs tokens.
   - `FOLDER_ID`: made by `setup()` / first write: a folder **apps-admin** in My Drive, **not shared** (only the owner).
   - `MUSIC_FILE_ID`: made on first save: `music-catalog.json` inside that folder.
@@ -28,7 +31,7 @@ Public (no token):
 | action | body | reply |
 | --- | --- | --- |
 | `ping` | | `{ok:true}` |
-| `login` | `password` | `{ok:true, token, ttl}` (ttl ms, 12 h) · `wrong-password` · `locked` (30 wrong in 10 min) · `not-configured` |
+| `login` | `password` | `{ok:true, token, ttl}` (ttl ms, 12 h) · `wrong-password` · `locked` (10 wrong in 10 min from one visitor, 300 from everyone) · `not-configured` |
 | `check` | `token` | `{ok:true, ttl}` · `expired` · `changed` · `invalid` |
 | `musicCatalog` | | `{ok:true, catalog, revision, updatedAt}`; `catalog` and `updatedAt` are `null` (revision 0) until the first save |
 
