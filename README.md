@@ -26,7 +26,7 @@ A single git repo holding several small web apps, published together on GitHub P
 
 ## Passwords
 
-The home page and most apps are open to everyone. These ask for a password, **each its own**, and stay unlocked for 12 hours in that browser:
+The home page and most apps are open to everyone. These ask for a password, **each its own**, and stay unlocked for 12 hours in that browser (Study also opens without internet for 30 days after a login):
 
 | App | Where its password is kept |
 | --- | --- |

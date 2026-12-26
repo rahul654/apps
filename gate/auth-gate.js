@@ -4,11 +4,13 @@
 //
 // The password is checked by the Apps Script at GATE_URL (gate/apps-script.gs). It keeps casual
 // visitors out; it is not access control: GitHub Pages serves every file to anyone who asks.
-import { callGate, GateError, MESSAGES, OLD_SESSION_KEYS, readSession, sessionFrom, sessionKeyFor, withKey } from './core.js';
+import { callGate, GateError, MESSAGES, OLD_SESSION_KEYS, readOffline, readSession, SESSION_MS, sessionFrom, sessionKeyFor, withKey } from './core.js';
 import { GATE_URL } from './config.js';
 
 const root = document.documentElement;
-const APP = document.querySelector('script[data-apps-gate]').dataset.app; // e.g. "drop"
+const { app: APP, offlineDays } = document.querySelector('script[data-apps-gate]').dataset; // e.g. "drop"
+/** Days an app that works offline opens after its last login while there's no connection; 0 = never. */
+const OFFLINE_DAYS = Number(offlineDays) || 0;
 const SESSION_KEY = sessionKeyFor(APP);
 const CHECK_EVERY_MS = 15_000;
 
@@ -45,7 +47,7 @@ const storage = {
   },
 };
 
-let session = null; // the session this page is open with
+let session = null; // the session this page is open with; `offlineSince` when only the lack of a connection keeps it open
 let appsStarted = false;
 /** Callers of appsGate.key() waiting for the session's key (it comes with the next check or login). */
 let keyWaiters = [];
@@ -94,7 +96,22 @@ function lock(message) {
   root.dataset.gate = 'locked';
   document.body.inert = true;
   overlay.show(message);
-  callGate(GATE_URL, { action: 'ping' }).catch(() => {}); // wake the script while the user types
+  // Wakes the script while the user types, and shows whether it can be reached at all.
+  callGate(GATE_URL, { action: 'ping' }, { timeoutMs: 10_000 }).catch(openOffline);
+  if (!navigator.onLine) openOffline();
+}
+
+/** Opens a locked page whose login has ended but which may still be used without a connection. */
+function openOffline() {
+  const last = session ? null : readOffline(storage.get(), Date.now(), OFFLINE_DAYS);
+  if (last) open({ ...last, offlineSince: Date.now() });
+}
+
+/** Whether an ended session may stay open: no connection, or opened without one in the last 12 hours. */
+function mayStay(now) {
+  if (!readOffline(storage.get(), now, OFFLINE_DAYS)) return false;
+  if (!navigator.onLine) session.offlineSince ??= now;
+  return !navigator.onLine || now - (session.offlineSince ?? 0) < SESSION_MS;
 }
 
 /** Locks the page when its session has ended (expired, removed, or replaced in another tab). */
@@ -111,8 +128,9 @@ function recheck() {
     return;
   }
   const stored = readSession(storage.get(), now);
-  if (!stored) lock(MESSAGES.expired);
-  else {
+  if (!stored) {
+    if (!mayStay(now)) lock(MESSAGES.expired);
+  } else {
     session = stored; // possibly a newer login from another tab
     keyArrived();
   }
@@ -215,7 +233,7 @@ const overlay = (() => {
         <input id="gate-password" name="password" type="password" autocomplete="current-password" required />
         <button type="submit">Unlock</button>
         <div class="error" role="alert" aria-live="assertive"></div>
-        <p class="note">You’ll stay unlocked on this browser for 12 hours.</p>
+        <p class="note">You’ll stay unlocked on this browser for 12 hours.${OFFLINE_DAYS ? ` What it saved opens without internet for ${OFFLINE_DAYS} days.` : ''}</p>
       </form>
     </div>`;
 
@@ -287,6 +305,8 @@ const saved = readSession(storage.get(), Date.now());
 if (saved) {
   open(saved);
   verify();
+} else if (readOffline(storage.get(), Date.now(), OFFLINE_DAYS)) {
+  lock(MESSAGES.expired);
 } else {
   storage.remove();
   lock();
@@ -295,4 +315,5 @@ if (saved) {
 setInterval(recheck, CHECK_EVERY_MS);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && recheck());
 window.addEventListener('storage', (e) => e.key === SESSION_KEY && recheck());
+window.addEventListener('offline', openOffline);
 window.addEventListener('pageshow', (e) => e.persisted && recheck()); // back/forward cache

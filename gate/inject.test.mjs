@@ -56,3 +56,8 @@ test('refuses a page twice and a page without <head>', () => {
   assert.throws(() => injectGate(vitePage, './gate/', 'a"b'), /app name/);
   assert.throws(() => injectGate(vitePage, './gate/'), /app name/);
 });
+
+test('only apps that work offline say for how long', () => {
+  assert.match(injectGate(vitePage, '../gate/', 'study'), /<script data-apps-gate data-app="study" data-offline-days="30" type="module"/);
+  assert.doesNotMatch(injectGate(vitePage, '../gate/', 'editor'), /offline/);
+});

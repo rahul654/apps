@@ -10,6 +10,7 @@ export const sessionKeyFor = (app) => `apps:gate:v3:${app}`;
 /** Sessions of the time when one password opened every app. */
 export const OLD_SESSION_KEYS = ['apps:gate:v1', 'apps:gate:v2'];
 export const SESSION_MS = 12 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 export const REQUEST_TIMEOUT_MS = 15_000; // Apps Script can take a few seconds to wake up
 
 /** What each error from the script (or the network) means to the person at the lock screen. */
@@ -68,8 +69,8 @@ export function sessionFrom(token, ttl, now, key) {
   return { v: 3, token, exp: now + Math.min(ttl, SESSION_MS), ...(isKey(key) ? { key } : {}) };
 }
 
-/** Parses a stored session; null when missing, malformed or expired. */
-export function readSession(raw, now) {
+/** Parses a stored session, ended or not; null when missing or malformed. */
+function parseSession(raw, now) {
   if (typeof raw !== 'string') return null;
   let s;
   try {
@@ -79,8 +80,23 @@ export function readSession(raw, now) {
   }
   if (!s || s.v !== 3 || typeof s.token !== 'string' || !s.token || !Number.isFinite(s.exp)) return null;
   // A session can't end more than SESSION_MS from now (edited, or the clock was set back).
-  if (s.exp <= now || s.exp > now + SESSION_MS) return null;
+  if (s.exp > now + SESSION_MS) return null;
   return { v: 3, token: s.token, exp: s.exp, ...(isKey(s.key) ? { key: s.key } : {}) };
+}
+
+/** Parses a stored session; null when missing, malformed or expired. */
+export function readSession(raw, now) {
+  const s = parseSession(raw, now);
+  return s && s.exp > now ? s : null;
+}
+
+/**
+ * The last login of an app that works without a connection (OFFLINE_DAYS in inject.mjs), for when
+ * the password can't be checked: good for `days` after that login, even though its 12 hours are up.
+ */
+export function readOffline(raw, now, days) {
+  const s = days > 0 ? parseSession(raw, now) : null;
+  return s?.key && now < s.exp - SESSION_MS + days * DAY_MS ? s : null;
 }
 
 /** The session with the key from a check reply (same object when nothing changes). */

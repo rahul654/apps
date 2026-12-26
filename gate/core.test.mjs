@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callGate, GateError, MESSAGES, readSession, SESSION_MS, sessionFrom } from './core.js';
+import { callGate, GateError, MESSAGES, readOffline, readSession, SESSION_MS, sessionFrom } from './core.js';
 import { loadAppsScript } from './gas-runtime.mjs';
 
 const URL_ = 'https://script.google.com/macros/s/TEST/exec';
@@ -111,4 +111,19 @@ test('a session keeps a well-formed bundle key and drops anything else', async (
   assert.equal(withKey(plain, key).key, key);
   assert.equal(withKey(s, key), s);
   assert.equal(withKey(s, 'bad'), s);
+});
+
+test('without a connection the last login opens an offline app for its days, and only that', () => {
+  const now = 1_700_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  const key = 'A'.repeat(43);
+  const raw = JSON.stringify(sessionFrom('t.o.k', SESSION_MS, now, key));
+  assert.equal(readSession(raw, now + day), null); // the login itself has ended
+  assert.equal(readOffline(raw, now + day, 30).key, key);
+  assert.ok(readOffline(raw, now + 30 * day - 1, 30));
+  assert.equal(readOffline(raw, now + 30 * day, 30), null);
+  assert.equal(readOffline(raw, now + day, 0), null); // not an offline app
+  assert.equal(readOffline(raw, now - 1, 30), null); // the clock was set back
+  assert.equal(readOffline(JSON.stringify(sessionFrom('t.o.k', SESSION_MS, now)), now, 30), null); // no key, nothing to open
+  assert.equal(readOffline(null, now, 30), null);
 });

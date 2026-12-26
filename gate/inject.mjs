@@ -7,6 +7,12 @@
  */
 export const LOCKED_APPS = ['drop'];
 
+/**
+ * Apps that keep their files on the device: without a connection they open for this many days after
+ * the last login, instead of its 12 hours. With a connection the 12 hours hold.
+ */
+export const OFFLINE_DAYS = { study: 30 };
+
 /** Files copied to _site/gate/. Everything else in gate/ (this file, tests) stays out of the site. */
 export const GATE_FILES = ['auth-gate.js', 'core.js', 'config.js'];
 
@@ -28,9 +34,10 @@ export function injectGate(html, gateDir, app) {
   if (!/^[a-z][a-z0-9-]{0,29}$/.test(app ?? '')) throw new Error(`Not an app name: ${app}`);
   const head = /<head\b[^>]*>/i.exec(html);
   if (!head) throw new Error('The page has no <head>.');
+  const days = OFFLINE_DAYS[app];
   const tags =
     `\n    <style ${MARKER}>${HIDE_CSS}</style>` +
-    `\n    <script ${MARKER} data-app="${app}" type="module" src="${gateDir}auth-gate.js"></script>`;
+    `\n    <script ${MARKER} data-app="${app}"${days ? ` data-offline-days="${days}"` : ''} type="module" src="${gateDir}auth-gate.js"></script>`;
   const at = head.index + head[0].length;
   const withGate = html.slice(0, at) + tags + html.slice(at);
   // Runs after inserting, so the gate's own tag (it has the marker before type) is left alone.
