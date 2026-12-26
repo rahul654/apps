@@ -3,6 +3,7 @@
 // it to sw.js (which decrypts every file as it loads) and then loads the app's own entry module.
 const ENTRY = "./assets/index-Cq3x6m2o.js";
 const CSS = ["./assets/index-B8QU0sdY.css"];
+const KEEP = null; // files to keep on the device, only in apps that work offline (see sw.js)
 const RELOADED = 'apps-boot:reloaded';
 const RETRIED = 'apps-boot:key-retried';
 
@@ -42,10 +43,10 @@ async function start() {
   sessionStorage.removeItem(RELOADED);
   navigator.serviceWorker.controller.postMessage({ type: 'apps-bundle-key', key });
 
-  const check = await fetch('./bundle-check.bin', { cache: 'no-store' })
-    .then((r) => (r.ok ? r.text() : null))
-    .catch(() => null);
-  if (check !== 'apps-bundle-ok') {
+  const check = await fetch('./bundle-check.bin', { cache: 'no-store' }).catch(() => null);
+  // Only a 403 (from sw.js) speaks of the key; anything else is the connection or the site.
+  if (!check || (!check.ok && check.status !== 403)) return show('The app couldn’t be loaded. Check the internet connection and reload the page.');
+  if (!check.ok || (await check.text()) !== 'apps-bundle-ok') {
     // The key doesn't fit this build (it was replaced): sign in again once, then start over.
     if (sessionStorage.getItem(RETRIED)) {
       sessionStorage.removeItem(RETRIED);
@@ -65,6 +66,21 @@ async function start() {
     document.head.append(link);
   }
   await import(ENTRY);
+  if (KEEP) keepFiles();
+}
+
+/** Has sw.js keep the app for use without a connection; again when a new sw.js takes over. */
+function keepFiles() {
+  const folders = [new URL('../gate/', location.href).href, new URL('./', location.href).href];
+  const ask = () => {
+    // What this page has loaded so far: a first visit, or the first one after an update, did that
+    // without a worker that keeps files.
+    const loaded = performance.getEntriesByType('resource').map((r) => r.name).filter((name) => folders.some((f) => name.startsWith(f)) && !name.endsWith('/sw.js'));
+    const shell = ['./', './boot.js', './bundle-check.bin', ENTRY, ...CSS, ...loaded];
+    navigator.serviceWorker.controller?.postMessage({ type: 'apps-keep', entry: ENTRY, shell, ...KEEP });
+  };
+  setTimeout(ask, 3000);
+  navigator.serviceWorker.addEventListener('controllerchange', ask);
 }
 
 start().catch((e) => show(`The app couldn’t start: ${e instanceof Error ? e.message : String(e)}`));
