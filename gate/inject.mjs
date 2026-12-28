@@ -11,7 +11,7 @@ export const LOCKED_APPS = ['drop'];
  * Apps that keep their files on the device: without a connection they open for this many days after
  * the last login, instead of its 12 hours. With a connection the 12 hours hold.
  */
-export const OFFLINE_DAYS = { study: 30 };
+export const OFFLINE_DAYS = { study: 30, editor: 30 };
 
 /** Files copied to _site/gate/. Everything else in gate/ (this file, tests) stays out of the site. */
 export const GATE_FILES = ['auth-gate.js', 'core.js', 'config.js'];
