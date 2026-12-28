@@ -12,7 +12,7 @@
 // fails or takes too long. The page can ask for more files to be kept (apps-save); they wait until
 // nothing the user is waiting for is loading.
 const PLAIN = new Set([]);
-const OFFLINE = false;
+const OFFLINE = true;
 const BASE = new URL('./', self.location).pathname;
 const GATE = new URL('../gate/', self.location).pathname;
 const STORE = `apps-offline:${BASE}`; // the page reads it too (study/src/store/offline.ts)
@@ -159,7 +159,7 @@ async function save(href) {
 /**
  * Keeps what the app needs to open without a connection, and removes the assets of older builds.
  * `shell`: the page itself and what it loaded before this worker could keep it; `small`: the app's small assets;
- * `assets`: all of them; `entry`: the entry module, to know that the kept boot.js is from this build.
+ * `assets`: all of them (an app can ask for all of them in `small`); `entry`: the entry module, to know that the kept boot.js is from this build.
  */
 async function keepApp({ entry, shell, small, assets }) {
   const files = await caches.open(STORE);
@@ -171,4 +171,5 @@ async function keepApp({ entry, shell, small, assets }) {
     const { pathname } = new URL(url);
     if (pathname.startsWith(`${BASE}assets/`) && !now.has(pathname)) await files.delete(url);
   }
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'apps-kept' });
 }

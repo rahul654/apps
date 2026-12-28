@@ -81,6 +81,8 @@ function keepFiles() {
   };
   setTimeout(ask, 3000);
   navigator.serviceWorker.addEventListener('controllerchange', ask);
+  // What could not be loaded before.
+  addEventListener('online', ask);
 }
 
 start().catch((e) => show(`The app couldn’t start: ${e instanceof Error ? e.message : String(e)}`));
